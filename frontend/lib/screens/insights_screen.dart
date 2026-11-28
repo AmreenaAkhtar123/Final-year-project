@@ -5,6 +5,19 @@ import '../core/services/check_in_service.dart';
 import '../models/check_in.dart';
 import '../core/services/assessment_service.dart';
 
+/// Layout breakpoints
+/// - mobile : < 720    -> single column
+/// - tablet : 720-1079 -> single column (max 820px wide), wider grids
+/// - desktop: >= 1080  -> two columns
+class _Bp {
+  static const double tablet = 720;
+  static const double desktop = 1080;
+  static const double maxWidth = 1280;
+  static const double tabletMaxWidth = 820;
+
+}
+
+
 class InsightsScreen extends StatefulWidget {
   final VoidCallback onBackToHome;
 
@@ -18,6 +31,18 @@ class InsightsScreen extends StatefulWidget {
 }
 
 class _InsightsScreenState extends State<InsightsScreen> {
+  // ============================================================
+  // COLORS
+  // ============================================================
+
+  // Alert colors (same as the Sign Up screen)
+  static const Color _alertSuccess = AppColors.mint;
+  static const Color _alertError = Color(0xFFC96F5C);
+
+  // ============================================================
+  // STATE
+  // ============================================================
+
   int _selectedPeriod = 0;
 
   List<CheckIn> _checkIns = [];
@@ -38,36 +63,43 @@ class _InsightsScreenState extends State<InsightsScreen> {
     '3 Months',
   ];
 
-  _InsightsData _buildInsightsFromCheckIns() {
-    final now = DateTime.now();
+  // ============================================================
+  // PERIOD HELPERS
+  // ============================================================
 
-    final DateTime startDate;
+  DateTime _periodStart() {
+    final now = DateTime.now();
 
     switch (_selectedPeriod) {
       case 0:
-        startDate = now.subtract(const Duration(days: 7));
-        break;
-
+        return now.subtract(const Duration(days: 7));
       case 1:
-        startDate = now.subtract(const Duration(days: 30));
-        break;
-
+        return now.subtract(const Duration(days: 30));
       default:
-        startDate = now.subtract(const Duration(days: 90));
-        break;
+        return now.subtract(const Duration(days: 90));
     }
+  }
 
-    final periodCheckIns = _checkIns.where((checkIn) {
-      return !checkIn.createdAt.isBefore(startDate);
-    }).toList();
+  /// Check-ins inside the selected period, oldest first.
+  List<CheckIn> _periodCheckIns() {
+    final start = _periodStart();
+
+    return _checkIns
+        .where((checkIn) => !checkIn.createdAt.isBefore(start))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
+  // ============================================================
+  // INSIGHTS FROM CHECK-INS
+  // ============================================================
+
+  _InsightsData _buildInsightsFromCheckIns() {
+    final periodCheckIns = _periodCheckIns();
 
     if (periodCheckIns.isEmpty) {
       return _insightsData[_selectedPeriod];
     }
-
-    periodCheckIns.sort(
-          (a, b) => a.createdAt.compareTo(b.createdAt),
-    );
 
     final moodAverage = periodCheckIns
         .map((checkIn) => _moodToValue(checkIn.mood))
@@ -84,8 +116,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         .reduce((a, b) => a + b) /
         periodCheckIns.length;
 
-    final score =
-        (moodAverage + energyAverage + sleepAverage) / 3;
+    final score = (moodAverage + energyAverage + sleepAverage) / 3;
 
     double overallScoreChange = 0;
 
@@ -93,30 +124,21 @@ class _InsightsScreenState extends State<InsightsScreen> {
       final firstCheckIn = periodCheckIns.first;
       final lastCheckIn = periodCheckIns.last;
 
-      final firstMood =
-      _moodToValue(firstCheckIn.mood);
+      final firstScore = (_moodToValue(firstCheckIn.mood) +
+          firstCheckIn.energyLevel +
+          firstCheckIn.sleepQuality) /
+          3;
 
-      final firstScore =
-          (firstMood +
-              firstCheckIn.energyLevel +
-              firstCheckIn.sleepQuality) /
-              3;
-
-      final lastMood =
-      _moodToValue(lastCheckIn.mood);
-
-      final lastScore =
-          (lastMood +
-              lastCheckIn.energyLevel +
-              lastCheckIn.sleepQuality) /
-              3;
+      final lastScore = (_moodToValue(lastCheckIn.mood) +
+          lastCheckIn.energyLevel +
+          lastCheckIn.sleepQuality) /
+          3;
 
       overallScoreChange = lastScore - firstScore;
     }
 
-    final moodValues = periodCheckIns
-        .map((checkIn) => _moodToValue(checkIn.mood))
-        .toList();
+    final moodValues =
+    periodCheckIns.map((checkIn) => _moodToValue(checkIn.mood)).toList();
 
     final energyValues = periodCheckIns
         .map((checkIn) => checkIn.energyLevel.toDouble())
@@ -126,16 +148,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       final date = checkIn.createdAt;
 
       if (_selectedPeriod == 0) {
-        const days = [
-          'Mon',
-          'Tue',
-          'Wed',
-          'Thu',
-          'Fri',
-          'Sat',
-          'Sun',
-        ];
-
+        const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
         return days[date.weekday - 1];
       }
 
@@ -150,8 +163,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
     for (final checkIn in periodCheckIns) {
       for (final emotion in checkIn.emotions) {
-        emotionCounts[emotion] =
-            (emotionCounts[emotion] ?? 0) + 1;
+        emotionCounts[emotion] = (emotionCounts[emotion] ?? 0) + 1;
       }
     }
 
@@ -161,9 +173,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
 
     final sortedEmotions = emotionCounts.entries.toList()
-      ..sort(
-            (a, b) => b.value.compareTo(a.value),
-      );
+      ..sort((a, b) => b.value.compareTo(a.value));
 
     final emotions = sortedEmotions.take(4).map((entry) {
       final percentage = totalEmotionSelections == 0
@@ -204,11 +214,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       energyValues: energyValues,
       emotions: emotions,
       insightTitle: _insightTitle(score),
-      insightText: _insightText(
-        moodAverage,
-        energyAverage,
-        sleepAverage,
-      ),
+      insightText: _insightText(moodAverage, energyAverage, sleepAverage),
       streak: streak,
       streakGoal: _selectedPeriod == 0
           ? 7
@@ -225,19 +231,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
     switch (mood.toLowerCase()) {
       case 'low':
         return 2.0;
-
       case 'okay':
         return 4.0;
-
       case 'neutral':
         return 5.0;
-
       case 'good':
         return 7.0;
-
       case 'great':
         return 9.0;
-
       default:
         return 5.0;
     }
@@ -266,34 +267,24 @@ class _InsightsScreenState extends State<InsightsScreen> {
     switch (emotion.toLowerCase()) {
       case 'calm':
         return Icons.spa_outlined;
-
       case 'happy':
         return Icons.sentiment_satisfied_alt_outlined;
-
       case 'motivated':
         return Icons.rocket_launch_outlined;
-
       case 'anxious':
         return Icons.psychology_outlined;
-
       case 'sad':
         return Icons.sentiment_dissatisfied_outlined;
-
       case 'stressed':
         return Icons.warning_amber_outlined;
-
       case 'angry':
         return Icons.mood_bad_outlined;
-
       case 'lonely':
         return Icons.person_outline;
-
       case 'overwhelmed':
         return Icons.psychology_alt_outlined;
-
       case 'hopeful':
         return Icons.wb_sunny_outlined;
-
       default:
         return Icons.mood_outlined;
     }
@@ -309,9 +300,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       'overwhelmed',
     };
 
-    return negativeEmotions.contains(
-      emotion.toLowerCase(),
-    );
+    return negativeEmotions.contains(emotion.toLowerCase());
   }
 
   String _scoreMessage(double score) {
@@ -346,11 +335,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return 'Your check-ins are worth paying attention to';
   }
 
-  String _insightText(
-      double mood,
-      double energy,
-      double sleep,
-      ) {
+  String _insightText(double mood, double energy, double sleep) {
     if (energy >= 7 && sleep >= 7) {
       return 'Your recent check-ins show that your energy and sleep '
           'have been relatively strong. Keep making space for rest '
@@ -417,12 +402,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
     if (dates.first == today) {
       currentDate = today;
-    } else if (dates.first == today.subtract(
-      const Duration(days: 1),
-    )) {
-      currentDate = today.subtract(
-        const Duration(days: 1),
-      );
+    } else if (dates.first == today.subtract(const Duration(days: 1))) {
+      currentDate = today.subtract(const Duration(days: 1));
     } else {
       return 0;
     }
@@ -432,9 +413,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     for (final date in dates) {
       if (date == currentDate) {
         streak++;
-        currentDate = currentDate.subtract(
-          const Duration(days: 1),
-        );
+        currentDate = currentDate.subtract(const Duration(days: 1));
       } else if (date.isBefore(currentDate)) {
         break;
       }
@@ -445,96 +424,53 @@ class _InsightsScreenState extends State<InsightsScreen> {
 
   List<bool> _buildStreakDays() {
     final now = DateTime.now();
+    const numberOfDays = 7;
 
-    final int numberOfDays;
+    final today = DateTime(now.year, now.month, now.day);
 
-    switch (_selectedPeriod) {
-      case 0:
-        numberOfDays = 7;
-        break;
-
-      case 1:
-        numberOfDays = 7;
-        break;
-
-      default:
-        numberOfDays = 7;
-        break;
-    }
-
-    final today = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    );
-
-    final checkInDates = _checkIns.map(
+    final checkInDates = _checkIns
+        .map(
           (checkIn) => DateTime(
         checkIn.createdAt.year,
         checkIn.createdAt.month,
         checkIn.createdAt.day,
       ),
-    ).toSet();
+    )
+        .toSet();
 
-    return List.generate(
-      numberOfDays,
-          (index) {
-        final date = today.subtract(
-          Duration(days: numberOfDays - 1 - index),
-        );
+    return List.generate(numberOfDays, (index) {
+      final date = today.subtract(Duration(days: numberOfDays - 1 - index));
 
-        return checkInDates.contains(date);
-      },
-    );
+      return checkInDates.contains(date);
+    });
   }
 
   List<String> _buildStreakLabels() {
     final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
 
-    final today = DateTime(
-      now.year,
-      now.month,
-      now.day,
-    );
+    return List.generate(7, (index) {
+      final date = today.subtract(Duration(days: 6 - index));
 
-    return List.generate(
-      7,
-          (index) {
-        final date = today.subtract(
-          Duration(days: 6 - index),
-        );
+      if (_selectedPeriod == 0) {
+        const days = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+        return days[date.weekday - 1];
+      }
 
-        if (_selectedPeriod == 0) {
-          const days = [
-            'M',
-            'T',
-            'W',
-            'T',
-            'F',
-            'S',
-            'S',
-          ];
+      if (_selectedPeriod == 1) {
+        return '${date.day}';
+      }
 
-          return days[date.weekday - 1];
-        }
-
-        if (_selectedPeriod == 1) {
-          return '${date.day}';
-        }
-
-        return _monthName(date.month);
-      },
-    );
+      return _monthName(date.month);
+    });
   }
 
   // ============================================================
-  // PERIOD DATA
+  // PERIOD DATA (sample data shown until real check-ins exist)
   // ============================================================
 
   final List<_InsightsData> _insightsData = [
-    // ----------------------------------------------------------
     // 7 DAYS
-    // ----------------------------------------------------------
     _InsightsData(
       score: 7.4,
       change: '+8%',
@@ -542,33 +478,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
       energy: 6.8,
       sleep: 7.1,
       scoreMessage: 'Your wellbeing score is looking positive.',
-      chartLabels: [
-        'Mon',
-        'Tue',
-        'Wed',
-        'Thu',
-        'Fri',
-        'Sat',
-        'Sun',
-      ],
-      moodValues: [
-        5.8,
-        6.7,
-        6.2,
-        7.5,
-        7.1,
-        8.0,
-        8.3,
-      ],
-      energyValues: [
-        5.2,
-        5.9,
-        6.6,
-        6.1,
-        6.9,
-        7.2,
-        7.4,
-      ],
+      chartLabels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+      moodValues: [5.8, 6.7, 6.2, 7.5, 7.1, 8.0, 8.3],
+      energyValues: [5.2, 5.9, 6.6, 6.1, 6.9, 7.2, 7.4],
       emotions: [
         _EmotionData(
           name: 'Calm',
@@ -593,71 +505,27 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
       ],
       insightTitle: 'You’re finding your balance',
-      insightText:
-      'Your mood has been more positive on days when your '
+      insightText: 'Your mood has been more positive on days when your '
           'energy and sleep are higher. Keep giving yourself time '
           'to rest and recharge.',
       streak: 6,
       streakGoal: 7,
       streakMessage: 'Keep checking in to build your streak',
-      streakDays: [
-        true,
-        true,
-        true,
-        true,
-        false,
-        true,
-        true,
-      ],
-      streakLabels: [
-        'M',
-        'T',
-        'W',
-        'T',
-        'F',
-        'S',
-        'S',
-      ],
+      streakDays: [true, true, true, true, false, true, true],
+      streakLabels: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     ),
 
-    // ----------------------------------------------------------
     // 30 DAYS
-    // ----------------------------------------------------------
     _InsightsData(
       score: 7.1,
       change: '+5%',
       mood: 7.1,
       energy: 6.5,
       sleep: 6.9,
-      scoreMessage:
-      'Your overall wellbeing has remained fairly steady.',
-      chartLabels: [
-        '1',
-        '5',
-        '10',
-        '15',
-        '20',
-        '25',
-        '30',
-      ],
-      moodValues: [
-        6.1,
-        6.4,
-        6.8,
-        7.0,
-        6.7,
-        7.4,
-        7.6,
-      ],
-      energyValues: [
-        5.8,
-        6.0,
-        6.2,
-        6.4,
-        6.1,
-        6.8,
-        7.0,
-      ],
+      scoreMessage: 'Your overall wellbeing has remained fairly steady.',
+      chartLabels: ['1', '5', '10', '15', '20', '25', '30'],
+      moodValues: [6.1, 6.4, 6.8, 7.0, 6.7, 7.4, 7.6],
+      energyValues: [5.8, 6.0, 6.2, 6.4, 6.1, 6.8, 7.0],
       emotions: [
         _EmotionData(
           name: 'Calm',
@@ -682,36 +550,17 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
       ],
       insightTitle: 'Your patterns are becoming clearer',
-      insightText:
-      'Across the last 30 days, calmer days have appeared '
+      insightText: 'Across the last 30 days, calmer days have appeared '
           'more often when your energy and sleep were higher. '
           'Your overall pattern has stayed relatively consistent.',
       streak: 18,
       streakGoal: 30,
       streakMessage: 'You have checked in regularly this month',
-      streakDays: [
-        true,
-        true,
-        true,
-        false,
-        true,
-        true,
-        true,
-      ],
-      streakLabels: [
-        '1',
-        '5',
-        '10',
-        '15',
-        '20',
-        '25',
-        '30',
-      ],
+      streakDays: [true, true, true, false, true, true, true],
+      streakLabels: ['1', '5', '10', '15', '20', '25', '30'],
     ),
 
-    // ----------------------------------------------------------
     // 3 MONTHS
-    // ----------------------------------------------------------
     _InsightsData(
       score: 7.6,
       change: '+11%',
@@ -720,30 +569,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
       sleep: 7.3,
       scoreMessage:
       'Your longer-term wellbeing pattern is trending positively.',
-      chartLabels: [
-        'Jul',
-        'Mid Jul',
-        'Aug',
-        'Mid Aug',
-        'Sep',
-        'Now',
-      ],
-      moodValues: [
-        6.2,
-        6.5,
-        6.9,
-        7.1,
-        7.5,
-        8.0,
-      ],
-      energyValues: [
-        5.7,
-        6.1,
-        6.4,
-        6.6,
-        6.9,
-        7.2,
-      ],
+      chartLabels: ['Jul', 'Mid Jul', 'Aug', 'Mid Aug', 'Sep', 'Now'],
+      moodValues: [6.2, 6.5, 6.9, 7.1, 7.5, 8.0],
+      energyValues: [5.7, 6.1, 6.4, 6.6, 6.9, 7.2],
       emotions: [
         _EmotionData(
           name: 'Calm',
@@ -768,33 +596,15 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ),
       ],
       insightTitle: 'Your longer-term pattern is improving',
-      insightText:
-      'Looking across three months, your wellbeing scores '
+      insightText: 'Looking across three months, your wellbeing scores '
           'show gradual improvement. Positive emotions have '
           'become more frequent while anxious feelings appear '
           'less often in your recent check-ins.',
       streak: 42,
       streakGoal: 60,
-      streakMessage:
-      'You have built a consistent long-term check-in habit',
-      streakDays: [
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        false,
-      ],
-      streakLabels: [
-        'W1',
-        'W2',
-        'W3',
-        'W4',
-        'W5',
-        'W6',
-        'W7',
-      ],
+      streakMessage: 'You have built a consistent long-term check-in habit',
+      streakDays: [true, true, true, true, true, true, false],
+      streakLabels: ['W1', 'W2', 'W3', 'W4', 'W5', 'W6', 'W7'],
     ),
   ];
 
@@ -806,6 +616,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
     return _buildInsightsFromCheckIns();
   }
 
+  // ============================================================
+  // LOADING
+  // ============================================================
+
   @override
   void initState() {
     super.initState();
@@ -813,6 +627,29 @@ class _InsightsScreenState extends State<InsightsScreen> {
     _loadCheckIns();
     _loadPredictiveRiskAnalysis();
     _loadAllAssessmentResults();
+  }
+
+  Future<void> _loadCheckIns() async {
+    try {
+      final checkIns = await CheckInService.getCheckIns();
+
+      if (!mounted) return;
+
+      setState(() {
+        _checkIns = checkIns;
+        _isLoadingCheckIns = false;
+        _checkInError = null;
+      });
+    } catch (error) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoadingCheckIns = false;
+        _checkInError = error.toString();
+      });
+
+      _toast('Unable to load your check-ins.', isError: true);
+    }
   }
 
   Future<void> _loadAllAssessmentResults() async {
@@ -824,8 +661,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     });
 
     try {
-      final results =
-      await AssessmentService.fetchAllAssessmentResults();
+      final results = await AssessmentService.fetchAllAssessmentResults();
 
       if (!mounted) return;
 
@@ -853,8 +689,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     });
 
     try {
-      final result =
-      await AssessmentService.fetchPredictiveRiskAnalysis();
+      final result = await AssessmentService.fetchPredictiveRiskAnalysis();
 
       if (!mounted) return;
 
@@ -872,14 +707,925 @@ class _InsightsScreenState extends State<InsightsScreen> {
     }
   }
 
+  /// Manual refresh buttons: reload, then confirm with an alert.
+  Future<void> _refreshRiskAnalysis() async {
+    await _loadPredictiveRiskAnalysis();
+
+    if (!mounted) return;
+
+    if (_predictiveRiskError == null) {
+      _toast('Risk analysis updated.');
+    } else {
+      _toast('Unable to refresh the risk analysis.', isError: true);
+    }
+  }
+
+  Future<void> _refreshAssessmentResults() async {
+    await _loadAllAssessmentResults();
+
+    if (!mounted) return;
+
+    if (_allAssessmentResultsError == null) {
+      _toast('Assessment results updated.');
+    } else {
+      _toast('Unable to refresh assessment results.', isError: true);
+    }
+  }
+
+  // ============================================================
+  // ALERTS (same style as the Sign Up screen)
+  // ============================================================
+
+  void _toast(String message, {bool isError = false}) {
+    if (!mounted) return;
+
+    final color = isError ? _alertError : _alertSuccess;
+    final isWide = MediaQuery.of(context).size.width > 600;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                isError
+                    ? Icons.error_outline_rounded
+                    : Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: color,
+          behavior: SnackBarBehavior.floating,
+          elevation: 4,
+          // SnackBar does not allow width and margin together.
+          width: isWide ? 420 : null,
+          margin: isWide ? null : const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: color, width: 1),
+          ),
+        ),
+      );
+  }
+
+  // ============================================================
+  // SMALL UI HELPERS
+  // ============================================================
+
+  String _cap(String s) =>
+      s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
+
+  Widget _card({
+    required Widget child,
+    EdgeInsets padding = const EdgeInsets.all(18),
+    Color color = Colors.white,
+    double radius = 22,
+    Color? borderColor,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: borderColor ?? AppColors.borderMint),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _iconBox(
+      IconData icon, {
+        double size = 42,
+        double iconSize = 21,
+        Color iconColor = AppColors.mint,
+        Color? background,
+      }) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: background ?? AppColors.lightMint,
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Icon(icon, color: iconColor, size: iconSize),
+    );
+  }
+
+  Widget _section({
+    required String title,
+    required String subtitle,
+    required Widget child,
+    double top = 28,
+  }) {
+    return Padding(
+      padding: EdgeInsets.only(top: top),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: AppColors.textDark,
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.2,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            style: const TextStyle(
+              color: Colors.black45,
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(height: 14),
+          child,
+        ],
+      ),
+    );
+  }
+
+  String get _moodSubtitle => _selectedPeriod == 0
+      ? 'See how your mood has changed this week'
+      : _selectedPeriod == 1
+      ? 'See how your mood has changed this month'
+      : 'See how your mood has changed over time';
+
+  // ============================================================
+  // BUILD
+  // ============================================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        // Hides scrollbars on this screen (scrolling still works).
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(
+            scrollbars: false,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final isDesktop = w >= _Bp.desktop;
+              final hPad = w >= _Bp.tablet ? 32.0 : 20.0;
+              final contentMax =
+              isDesktop ? _Bp.maxWidth : _Bp.tabletMaxWidth;
+
+              return Column(
+                children: [
+                  // Fixed header with the mint line underneath.
+                  _buildHeader(hPad, contentMax, isDesktop),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: contentMax),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(hPad, 22, hPad, 44),
+                            child: isDesktop
+                                ? _buildDesktopBody()
+                                : _buildStackedBody(),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Phones & tablets: one column, original order.
+  Widget _buildStackedBody() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildPeriodSelector(),
+        const SizedBox(height: 18),
+        _buildOverviewCard(),
+        _section(
+          title: 'Your mood pattern',
+          subtitle: _moodSubtitle,
+          child: _buildMoodChart(),
+        ),
+        _section(
+          title: 'Wellbeing overview',
+          subtitle: 'Your recent check-in patterns',
+          child: _buildWellbeingGrid(),
+        ),
+        _section(
+          title: 'Predictive risk analysis',
+          subtitle: 'A supportive overview based on your assessment results',
+          child: _buildPredictiveRiskCard(),
+        ),
+        _section(
+          title: 'All assessment results',
+          subtitle: 'Your latest results across all seven assessments',
+          child: _buildAllAssessmentResultsCard(),
+        ),
+        _section(
+          title: 'What you’ve been feeling',
+          subtitle: 'Emotions appearing in your check-ins',
+          child: _buildEmotionCard(),
+        ),
+        _section(
+          title: 'MindMate insight',
+          subtitle: 'A little reflection based on your check-ins',
+          child: _buildInsightCard(),
+        ),
+        _section(
+          title: 'Your milestones',
+          subtitle: 'Small steps worth celebrating',
+          child: _buildMilestonesCard(),
+        ),
+        _section(
+          title: 'Your wellbeing streak',
+          subtitle: 'Small steps add up',
+          child: _buildStreakCard(),
+        ),
+      ],
+    );
+  }
+
+  /// Desktop web: two balanced columns.
+  Widget _buildDesktopBody() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          flex: 6,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildOverviewCard(),
+              _section(
+                title: 'Your mood pattern',
+                subtitle: _moodSubtitle,
+                child: _buildMoodChart(),
+              ),
+              _section(
+                title: 'Wellbeing overview',
+                subtitle: 'Your recent check-in patterns',
+                child: _buildWellbeingGrid(),
+              ),
+              _section(
+                title: 'What you’ve been feeling',
+                subtitle: 'Emotions appearing in your check-ins',
+                child: _buildEmotionCard(),
+              ),
+              _section(
+                title: 'MindMate insight',
+                subtitle: 'A little reflection based on your check-ins',
+                child: _buildInsightCard(),
+              ),
+              _section(
+                title: 'Your wellbeing streak',
+                subtitle: 'Small steps add up',
+                child: _buildStreakCard(),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 28),
+        Expanded(
+          flex: 5,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _section(
+                top: 0,
+                title: 'Predictive risk analysis',
+                subtitle:
+                'A supportive overview based on your assessment results',
+                child: _buildPredictiveRiskCard(),
+              ),
+              _section(
+                title: 'All assessment results',
+                subtitle: 'Your latest results across all seven assessments',
+                child: _buildAllAssessmentResultsCard(),
+              ),
+              _section(
+                title: 'Your milestones',
+                subtitle: 'Small steps worth celebrating',
+                child: _buildMilestonesCard(),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // HEADER (no back button, mint line below)
+  // ============================================================
+
+  Widget _buildHeader(double hPad, double contentMax, bool isDesktop) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: contentMax),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  // Back button: mobile & tablet only (same as Check-in screen)
+                  if (!isDesktop) ...[
+                    _buildBackButton(),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'Your Insights',
+                          style: TextStyle(
+                            color: AppColors.textDark,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          _isLoadingCheckIns
+                              ? 'Loading check-ins...'
+                              : _checkInError != null
+                              ? 'Check-ins unavailable right now'
+                              : '${_checkIns.length} check-in${_checkIns.length == 1 ? '' : 's'} recorded',
+                          style: const TextStyle(
+                            color: Colors.black54,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isDesktop) ...[
+                    const SizedBox(width: 20),
+                    SizedBox(
+                      width: 340,
+                      child: _buildPeriodSelector(),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                height: 1.5,
+                width: double.infinity,
+                color: AppColors.mint.withValues(alpha: 0.55),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+
+  Widget _buildBackButton() {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: widget.onBackToHome,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.borderMint),
+            ),
+            child: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: AppColors.navy,
+              size: 18,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // PERIOD SELECTOR
+  // ============================================================
+
+  Widget _buildPeriodSelector() {
+    return Container(
+      height: 46,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.lightMint,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      child: Row(
+        children: List.generate(_periods.length, (index) {
+          final selected = _selectedPeriod == index;
+
+          return Expanded(
+            child: MouseRegion(
+              cursor: SystemMouseCursors.click,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (_selectedPeriod == index) return;
+
+                  setState(() {
+                    _selectedPeriod = index;
+                  });
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  decoration: BoxDecoration(
+                    color: selected ? Colors.white : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                    boxShadow: selected
+                        ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.05),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                        : null,
+                  ),
+                  alignment: Alignment.center,
+                  child: AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 180),
+                    style: TextStyle(
+                      color: selected ? AppColors.navy : Colors.black54,
+                      fontSize: 12.5,
+                      fontWeight:
+                      selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                    child: Text(_periods[index]),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+  }
+
+  // ============================================================
+  // OVERVIEW CARD
+  // ============================================================
+
+  // Replace the whole existing `_buildOverviewCard()` method in
+// insights_screen.dart with this one. Nothing else needs to change.
+
+  Widget _buildOverviewCard() {
+    final data = _currentData;
+
+    // Negative change gets a down arrow and a soft coral colour.
+    final isNegative = data.change.startsWith('-');
+    final changeColor = isNegative ? const Color(0xFFE6A18A) : AppColors.mint;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [
+            AppColors.navy,
+            Color(0xFF294253),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.12),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.mint.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.insights_rounded,
+                  color: AppColors.mint,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Overall wellbeing',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
+                decoration: BoxDecoration(
+                  color: changeColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isNegative
+                          ? Icons.trending_down_rounded
+                          : Icons.trending_up_rounded,
+                      color: changeColor,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      data.change,
+                      style: TextStyle(
+                        color: changeColor,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 22),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                data.score.toStringAsFixed(1),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 44,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '/ 10',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.5),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            data.scoreMessage,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.7),
+              fontSize: 12.5,
+            ),
+          ),
+          const SizedBox(height: 18),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: (data.score / 10).clamp(0.0, 1.0),
+              minHeight: 7,
+              backgroundColor: Colors.white.withValues(alpha: 0.10),
+              valueColor: const AlwaysStoppedAnimation(AppColors.mint),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+
+  // ============================================================
+  // MOOD CHART
+  // ============================================================
+
+  Widget _buildMoodChart() {
+    final data = _currentData;
+    final chartHeight =
+    MediaQuery.of(context).size.width >= _Bp.tablet ? 230.0 : 180.0;
+
+    return _card(
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _buildLegendDot(AppColors.mint, 'Mood'),
+              const SizedBox(width: 14),
+              _buildLegendDot(AppColors.navy, 'Energy'),
+              const Spacer(),
+              Text(
+                _selectedPeriod == 0
+                    ? 'Daily average / 10'
+                    : _selectedPeriod == 1
+                    ? '30-day trend / 10'
+                    : '3-month trend / 10',
+                style: const TextStyle(
+                  color: Colors.black45,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: chartHeight,
+            width: double.infinity,
+            child: CustomPaint(
+              painter: _MoodChartPainter(
+                moodValues: data.moodValues,
+                energyValues: data.energyValues,
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _buildChartLabels(data.chartLabels),
+        ],
+      ),
+    );
+  }
+
+  /// Labels are thinned out and placed under their data points so
+  /// many check-ins never overflow the row.
+  Widget _buildChartLabels(List<String> labels) {
+    if (labels.isEmpty) {
+      return const SizedBox(height: 14);
+    }
+
+    return LayoutBuilder(
+      builder: (context, c) {
+        final count = labels.length;
+        final maxLabels = c.maxWidth >= 520 ? 10 : 6;
+        final step = count <= maxLabels
+            ? 1
+            : ((count - 1) / (maxLabels - 1)).ceil();
+
+        final children = <Widget>[];
+
+        for (int i = 0; i < count; i += step) {
+          final x = count == 1 ? c.maxWidth / 2 : i * c.maxWidth / (count - 1);
+
+          children.add(
+            Positioned(
+              left: x,
+              top: 0,
+              child: FractionalTranslation(
+                translation: const Offset(-0.5, 0),
+                child: Text(
+                  labels[i],
+                  style: const TextStyle(
+                    color: Colors.black38,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          );
+        }
+
+        return SizedBox(
+          height: 14,
+          width: c.maxWidth,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: children,
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildLegendDot(Color color, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Colors.black54,
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // WELLBEING GRID
+  // ============================================================
+
+  Widget _buildWellbeingGrid() {
+    final data = _currentData;
+
+    return Row(
+      children: [
+        Expanded(
+          child: _buildMetricCard(
+            icon: Icons.favorite_outline_rounded,
+            title: 'Mood',
+            value: data.mood.toStringAsFixed(1),
+            change: _getMetricChange('mood'),
+            positive: _getMetricChangeValue('mood') >= 0,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _buildMetricCard(
+            icon: Icons.bolt_outlined,
+            title: 'Energy',
+            value: data.energy.toStringAsFixed(1),
+            change: _getMetricChange('energy'),
+            positive: _getMetricChangeValue('energy') >= 0,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _buildMetricCard(
+            icon: Icons.bedtime_outlined,
+            title: 'Sleep',
+            value: data.sleep.toStringAsFixed(1),
+            change: _getMetricChange('sleep'),
+            positive: _getMetricChangeValue('sleep') >= 0,
+          ),
+        ),
+      ],
+    );
+  }
+
+  double _getMetricChangeValue(String type) {
+    final list = _periodCheckIns();
+
+    if (list.length < 2) {
+      return 0;
+    }
+
+    double pick(CheckIn checkIn) {
+      switch (type) {
+        case 'mood':
+          return _moodToValue(checkIn.mood);
+        case 'energy':
+          return checkIn.energyLevel.toDouble();
+        case 'sleep':
+          return checkIn.sleepQuality.toDouble();
+        default:
+          return 0;
+      }
+    }
+
+    return pick(list.last) - pick(list.first);
+  }
+
+  String _getMetricChange(String type) {
+    final change = _getMetricChangeValue(type);
+
+    return change >= 0
+        ? '+${change.toStringAsFixed(1)}'
+        : change.toStringAsFixed(1);
+  }
+
+  Widget _buildMetricCard({
+    required IconData icon,
+    required String title,
+    required String value,
+    required String change,
+    required bool positive,
+  }) {
+    final changeColor = positive ? AppColors.mint : _alertError;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 15, 14, 14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.borderMint),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _iconBox(icon, size: 36, iconSize: 18),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            style: const TextStyle(
+              color: Colors.black45,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            style: const TextStyle(
+              color: AppColors.navy,
+              fontSize: 23,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Row(
+            children: [
+              Icon(
+                positive
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded,
+                color: changeColor,
+                size: 12,
+              ),
+              const SizedBox(width: 2),
+              Text(
+                change,
+                style: TextStyle(
+                  color: changeColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // PREDICTIVE RISK ANALYSIS
+  // ============================================================
+
   Widget _buildPredictiveRiskCard() {
     if (_isLoadingPredictiveRisk) {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
-          child: CircularProgressIndicator(
-            color: AppColors.mint,
-          ),
+          child: CircularProgressIndicator(color: AppColors.mint),
         ),
       );
     }
@@ -902,17 +1648,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final concernLevel =
         analysis['concernLevel']?.toString() ?? 'insufficient_data';
 
-    final explanation =
-        analysis['explanation']?.toString() ?? '';
+    final explanation = analysis['explanation']?.toString() ?? '';
 
     final assessments =
         analysis['assessments'] as Map<String, dynamic>? ?? {};
 
-    final recommendations =
-        analysis['recommendations'] as List<dynamic>? ?? [];
+    final recommendations = analysis['recommendations'] as List<dynamic>? ?? [];
 
-    final safetyFollowUpRequired =
-        analysis['safetyFollowUpRequired'] == true;
+    final safetyFollowUpRequired = analysis['safetyFollowUpRequired'] == true;
 
     final isInsufficient = concernLevel == 'insufficient_data';
 
@@ -937,30 +1680,18 @@ class _InsightsScreenState extends State<InsightsScreen> {
         levelIcon = Icons.info_outline_rounded;
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderMint),
-      ),
+    return _card(
+      radius: 22,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.lightMint,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.insights_rounded,
-                  color: AppColors.navy,
-                ),
+              _iconBox(
+                Icons.insights_rounded,
+                size: 42,
+                iconSize: 21,
+                iconColor: AppColors.navy,
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -971,23 +1702,23 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       'Predictive Risk Analysis',
                       style: TextStyle(
                         color: AppColors.navy,
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     SizedBox(height: 3),
                     Text(
                       'Based on your assessment results',
                       style: TextStyle(
-                        color: Colors.grey,
-                        fontSize: 12,
+                        color: Colors.black45,
+                        fontSize: 11.5,
                       ),
                     ),
                   ],
                 ),
               ),
               IconButton(
-                onPressed: _loadPredictiveRiskAnalysis,
+                onPressed: _refreshRiskAnalysis,
                 icon: const Icon(
                   Icons.refresh_rounded,
                   color: AppColors.navy,
@@ -1018,7 +1749,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       Text(
                         isInsufficient
                             ? 'More assessments needed'
-                            : '$concernLevel Concern Level',
+                            : '${_cap(concernLevel)} Concern Level',
                         style: TextStyle(
                           color: levelColor,
                           fontSize: 16,
@@ -1026,11 +1757,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         ),
                       ),
                       if (isInsufficient)
-                        const Text(
-                          'Complete PHQ-9, GAD-7 and WHO-5 to receive an analysis.',
-                          style: TextStyle(
-                            color: AppColors.textDark,
-                            fontSize: 12,
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: Text(
+                            'Complete PHQ-9, GAD-7 and WHO-5 to receive an analysis.',
+                            style: TextStyle(
+                              color: AppColors.textDark,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                     ],
@@ -1057,9 +1791,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
             Text(
               explanation,
               style: const TextStyle(
-                color: Colors.grey,
-                fontSize: 11,
-                height: 1.4,
+                color: Colors.black54,
+                fontSize: 11.5,
+                height: 1.45,
               ),
             ),
           ],
@@ -1113,7 +1847,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                         style: const TextStyle(
                           color: AppColors.textDark,
                           fontSize: 12,
-                          height: 1.4,
+                          height: 1.45,
                         ),
                       ),
                     ),
@@ -1127,10 +1861,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
-  Widget _buildRiskAssessmentRow(
-      String title,
-      dynamic assessment,
-      ) {
+  Widget _buildRiskAssessmentRow(String title, dynamic assessment) {
     final data = assessment is Map<String, dynamic> ? assessment : {};
 
     final available = data['available'] == true;
@@ -1186,8 +1917,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
                     ? Colors.red.shade700
                     : trend == 'improving'
                     ? AppColors.mint
-                    : Colors.grey,
-                fontSize: 11,
+                    : Colors.black45,
+                fontSize: 11.5,
               ),
             ),
           ),
@@ -1196,9 +1927,59 @@ class _InsightsScreenState extends State<InsightsScreen> {
     );
   }
 
+  Widget _buildRiskMessage(
+      String title,
+      String message,
+      IconData icon, {
+        VoidCallback? onRetry,
+      }) {
+    return _card(
+      radius: 18,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, color: AppColors.navy),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    color: AppColors.navy,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            style: const TextStyle(
+              color: Colors.black54,
+              fontSize: 12,
+            ),
+          ),
+          if (onRetry != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: onRetry,
+                child: const Text(
+                  'Try again',
+                  style: TextStyle(color: AppColors.mint),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   // ============================================================
-// ALL ASSESSMENT RESULTS
-// ============================================================
+  // ALL ASSESSMENT RESULTS
+  // ============================================================
 
   Map<String, dynamic>? _getLatestAssessment(String assessmentType) {
     final matchingResults = _allAssessmentResults.where((result) {
@@ -1210,13 +1991,8 @@ class _InsightsScreenState extends State<InsightsScreen> {
     }
 
     matchingResults.sort((a, b) {
-      final dateA = DateTime.tryParse(
-        a['createdAt']?.toString() ?? '',
-      );
-
-      final dateB = DateTime.tryParse(
-        b['createdAt']?.toString() ?? '',
-      );
+      final dateA = DateTime.tryParse(a['createdAt']?.toString() ?? '');
+      final dateB = DateTime.tryParse(b['createdAt']?.toString() ?? '');
 
       if (dateA == null && dateB == null) return 0;
       if (dateA == null) return 1;
@@ -1254,9 +2030,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
       return const Center(
         child: Padding(
           padding: EdgeInsets.all(24),
-          child: CircularProgressIndicator(
-            color: AppColors.mint,
-          ),
+          child: CircularProgressIndicator(color: AppColors.mint),
         ),
       );
     }
@@ -1315,32 +2089,33 @@ class _InsightsScreenState extends State<InsightsScreen> {
       },
     ];
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20),
+    final rows = assessmentTypes.map((assessment) {
+      final type = assessment['type'] as String;
+      final title = assessment['title'] as String;
+      final subtitle = assessment['subtitle'] as String;
+      final icon = assessment['icon'] as IconData;
+
+      return _buildAssessmentResultRow(
+        title: title,
+        subtitle: subtitle,
+        icon: icon,
+        result: _getLatestAssessment(type),
+        assessmentType: type,
+      );
+    }).toList();
+
+    return _card(
+      radius: 22,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderMint,
-        ),
-      ),
       child: Column(
         children: [
           Row(
             children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: AppColors.lightMint,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.assignment_turned_in_outlined,
-                  color: AppColors.navy,
-                  size: 21,
-                ),
+              _iconBox(
+                Icons.assignment_turned_in_outlined,
+                size: 42,
+                iconSize: 21,
+                iconColor: AppColors.navy,
               ),
               const SizedBox(width: 12),
               const Expanded(
@@ -1351,7 +2126,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       'Assessment History',
                       style: TextStyle(
                         color: AppColors.navy,
-                        fontSize: 14,
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -1360,14 +2135,14 @@ class _InsightsScreenState extends State<InsightsScreen> {
                       'Your latest results from all assessments',
                       style: TextStyle(
                         color: Colors.black45,
-                        fontSize: 10.5,
+                        fontSize: 11.5,
                       ),
                     ),
                   ],
                 ),
               ),
               IconButton(
-                onPressed: _loadAllAssessmentResults,
+                onPressed: _refreshAssessmentResults,
                 tooltip: 'Refresh results',
                 icon: const Icon(
                   Icons.refresh_rounded,
@@ -1376,25 +2151,25 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 14),
+          LayoutBuilder(
+            builder: (context, c) {
+              // Two columns when there is room (tablet), one on phones
+              // and in the narrow desktop column.
+              if (c.maxWidth >= 560) {
+                final itemWidth = (c.maxWidth - 10) / 2;
 
-          const SizedBox(height: 12),
+                return Wrap(
+                  spacing: 10,
+                  children: rows
+                      .map((row) => SizedBox(width: itemWidth, child: row))
+                      .toList(),
+                );
+              }
 
-          ...assessmentTypes.map((assessment) {
-            final type = assessment['type'] as String;
-            final title = assessment['title'] as String;
-            final subtitle = assessment['subtitle'] as String;
-            final icon = assessment['icon'] as IconData;
-
-            final result = _getLatestAssessment(type);
-
-            return _buildAssessmentResultRow(
-              title: title,
-              subtitle: subtitle,
-              icon: icon,
-              result: result,
-              assessmentType: type,
-            );
-          }),
+              return Column(children: rows);
+            },
+          ),
         ],
       ),
     );
@@ -1412,13 +2187,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final score = result?['totalScore'];
     final resultLevel = result?['resultLevel']?.toString();
 
-    final scoreText = score == null
-        ? ''
-        : score.toString();
+    final scoreText = score == null ? '' : score.toString();
 
-    final dateText = result == null
-        ? ''
-        : _formatAssessmentDate(result['createdAt']);
+    final dateText =
+    result == null ? '' : _formatAssessmentDate(result['createdAt']);
 
     String? percentageText;
 
@@ -1440,9 +2212,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
             ? AppColors.lightMint.withValues(alpha: 0.55)
             : const Color(0xFFF8FAF9),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: AppColors.borderMint,
-        ),
+        border: Border.all(color: AppColors.borderMint),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1454,15 +2224,9 @@ class _InsightsScreenState extends State<InsightsScreen> {
               color: Colors.white,
               borderRadius: BorderRadius.circular(11),
             ),
-            child: Icon(
-              icon,
-              color: AppColors.mint,
-              size: 19,
-            ),
+            child: Icon(icon, color: AppColors.mint, size: 19),
           ),
-
           const SizedBox(width: 11),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1471,42 +2235,36 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   title,
                   style: const TextStyle(
                     color: AppColors.navy,
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-
                 const SizedBox(height: 3),
-
                 Text(
-                  completed
-                      ? dateText
-                      : subtitle,
+                  completed ? dateText : subtitle,
                   style: const TextStyle(
                     color: Colors.black45,
-                    fontSize: 10,
+                    fontSize: 10.5,
                   ),
                 ),
-
                 if (completed && resultLevel != null) ...[
                   const SizedBox(height: 5),
                   Text(
                     resultLevel,
                     style: const TextStyle(
                       color: AppColors.navy,
-                      fontSize: 11,
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
-
                 if (percentageText != null) ...[
                   const SizedBox(height: 3),
                   Text(
                     'Wellbeing: $percentageText',
                     style: const TextStyle(
                       color: AppColors.mint,
-                      fontSize: 10,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -1514,25 +2272,19 @@ class _InsightsScreenState extends State<InsightsScreen> {
               ],
             ),
           ),
-
           const SizedBox(width: 8),
-
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
                 completed ? 'Score: $scoreText' : 'Not completed',
                 style: TextStyle(
-                  color: completed
-                      ? AppColors.navy
-                      : Colors.black45,
-                  fontSize: 10.5,
+                  color: completed ? AppColors.navy : Colors.black45,
+                  fontSize: 11,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-
               const SizedBox(height: 5),
-
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 8,
@@ -1547,1034 +2299,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
                 child: Text(
                   completed ? 'Completed' : 'Pending',
                   style: TextStyle(
-                    color: completed
-                        ? AppColors.mint
-                        : Colors.black45,
-                    fontSize: 9,
+                    color: completed ? AppColors.mint : Colors.black45,
+                    fontSize: 10,
                     fontWeight: FontWeight.w700,
                   ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRiskMessage(
-      String title,
-      String message,
-      IconData icon, {
-        VoidCallback? onRetry,
-      }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.borderMint),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: AppColors.navy),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            message,
-            style: const TextStyle(
-              color: Colors.grey,
-              fontSize: 12,
-            ),
-          ),
-          if (onRetry != null)
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: onRetry,
-                child: const Text('Try again'),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _loadCheckIns() async {
-    try {
-      final checkIns = await CheckInService.getCheckIns();
-
-      if (!mounted) return;
-
-      setState(() {
-        _checkIns = checkIns;
-        _isLoadingCheckIns = false;
-        _checkInError = null;
-      });
-    } catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        _isLoadingCheckIns = false;
-        _checkInError = error.toString();
-      });
-    }
-  }
-
-  // ============================================================
-  // BUILD
-  // ============================================================
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: _buildHeader(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildPeriodSelector(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildOverviewCard(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildSectionTitle(
-                'Your mood pattern',
-                _selectedPeriod == 0
-                    ? 'See how your mood has changed this week'
-                    : _selectedPeriod == 1
-                    ? 'See how your mood has changed this month'
-                    : 'See how your mood has changed over time',
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildMoodChart(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildSectionTitle(
-                'Wellbeing overview',
-                'Your recent check-in patterns',
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildWellbeingGrid(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildSectionTitle(
-                'Predictive risk analysis',
-                'A supportive overview based on your assessment results',
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildPredictiveRiskCard(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildSectionTitle(
-                'All Assessment Results',
-                'Your latest results across all seven assessments',
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildAllAssessmentResultsCard(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildSectionTitle(
-                'What you’ve been feeling',
-                'Emotions appearing in your check-ins',
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildEmotionCard(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildSectionTitle(
-                'MindMate insight',
-                'A little reflection based on your check-ins',
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildInsightCard(),
-            ),
-
-
-            SliverToBoxAdapter(
-              child: _buildSectionTitle(
-                'Your milestones',
-                'Small steps worth celebrating',
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildMilestonesCard(),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildSectionTitle(
-                'Your wellbeing streak',
-                'Small steps add up',
-              ),
-            ),
-
-            SliverToBoxAdapter(
-              child: _buildStreakCard(),
-            ),
-
-            const SliverToBoxAdapter(
-              child: SizedBox(height: 30),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // HEADER
-  // ============================================================
-
-  Widget _buildHeader() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        20,
-        18,
-        20,
-        10,
-      ),
-      child: Row(
-        children: [
-          // ------------------------------------------------------
-          // BACK BUTTON
-          // ------------------------------------------------------
-
-          IconButton(
-            onPressed: widget.onBackToHome,
-            style: IconButton.styleFrom(
-              backgroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: const BorderSide(
-                  color: AppColors.borderMint,
-                ),
-              ),
-            ),
-            icon: const Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: AppColors.navy,
-              size: 18,
-            ),
-          ),
-
-          const SizedBox(width: 12),
-
-          // ------------------------------------------------------
-          // TITLE
-          // ------------------------------------------------------
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Your Insights',
-                  style: TextStyle(
-                    color: AppColors.textDark,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.3,
-                  ),
-                ),
-
-                const SizedBox(height: 3),
-
-                Text(
-                  _isLoadingCheckIns
-                      ? 'Loading check-ins...'
-                      : _checkInError != null
-                      ? 'ERROR: $_checkInError'
-                      : '${_checkIns.length} check-in${_checkIns.length == 1 ? '' : 's'} recorded',
-                  style: const TextStyle(
-                    color: Colors.black54,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // PERIOD SELECTOR
-  // ============================================================
-
-  Widget _buildPeriodSelector() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        20,
-        12,
-        20,
-        18,
-      ),
-      child: Container(
-        height: 46,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: AppColors.lightMint,
-          borderRadius: BorderRadius.circular(15),
-        ),
-        child: Row(
-          children: List.generate(
-            _periods.length,
-                (index) {
-              final selected = _selectedPeriod == index;
-
-              return Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    if (_selectedPeriod == index) return;
-
-                    setState(() {
-                      _selectedPeriod = index;
-                    });
-                  },
-                  child: AnimatedContainer(
-                    duration: const Duration(
-                      milliseconds: 220,
-                    ),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? Colors.white
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(11),
-                      boxShadow: selected
-                          ? [
-                        BoxShadow(
-                          color: Colors.black.withValues(
-                            alpha: 0.05,
-                          ),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ]
-                          : null,
-                    ),
-                    alignment: Alignment.center,
-                    child: AnimatedDefaultTextStyle(
-                      duration: const Duration(
-                        milliseconds: 180,
-                      ),
-                      style: TextStyle(
-                        color: selected
-                            ? AppColors.navy
-                            : Colors.black54,
-                        fontSize: 12,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                      child: Text(
-                        _periods[index],
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // OVERVIEW CARD
-  // ============================================================
-
-  Widget _buildOverviewCard() {
-    final data = _currentData;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [
-              AppColors.navy,
-              Color(0xFF294253),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(25),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.navy.withValues(alpha: 0.16),
-              blurRadius: 20,
-              offset: const Offset(0, 10),
-            ),
-          ],
-        ),
-        child: Stack(
-          children: [
-            Positioned(
-              right: -30,
-              top: -35,
-              child: Container(
-                width: 115,
-                height: 115,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.mint.withValues(alpha: 0.12),
-                ),
-              ),
-            ),
-
-            Positioned(
-              right: 35,
-              bottom: -55,
-              child: Container(
-                width: 95,
-                height: 95,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.04),
-                ),
-              ),
-            ),
-
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: AppColors.mint.withValues(
-                          alpha: 0.18,
-                        ),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: const Icon(
-                        Icons.insights_rounded,
-                        color: AppColors.mint,
-                        size: 21,
-                      ),
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    const Expanded(
-                      child: Text(
-                        'Overall wellbeing',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-
-                    // Dynamic period change
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppColors.mint.withValues(
-                          alpha: 0.15,
-                        ),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.trending_up_rounded,
-                            color: AppColors.mint,
-                            size: 14,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            data.change,
-                            style: const TextStyle(
-                              color: AppColors.mint,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 22),
-
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      data.score.toStringAsFixed(1),
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 40,
-                        fontWeight: FontWeight.w800,
-                        height: 1,
-                      ),
-                    ),
-
-                    const SizedBox(width: 8),
-
-                    Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: 3,
-                      ),
-                      child: Text(
-                        '/ 10',
-                        style: TextStyle(
-                          color: Colors.white.withValues(
-                            alpha: 0.48,
-                          ),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 7),
-
-                Text(
-                  data.scoreMessage,
-                  style: TextStyle(
-                    color: Colors.white.withValues(
-                      alpha: 0.65,
-                    ),
-                    fontSize: 12,
-                  ),
-                ),
-
-                const SizedBox(height: 18),
-
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(20),
-                  child: LinearProgressIndicator(
-                    value: data.score / 10,
-                    minHeight: 7,
-                    backgroundColor:
-                    Colors.white.withValues(alpha: 0.10),
-                    valueColor:
-                    const AlwaysStoppedAnimation(
-                      AppColors.mint,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // SECTION TITLE
-  // ============================================================
-
-  Widget _buildSectionTitle(
-      String title,
-      String subtitle,
-      ) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        20,
-        26,
-        20,
-        12,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: AppColors.textDark,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-
-          const SizedBox(height: 3),
-
-          Text(
-            subtitle,
-            style: const TextStyle(
-              color: Colors.black45,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // MOOD CHART
-  // ============================================================
-
-  Widget _buildMoodChart() {
-    final data = _currentData;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-      ),
-      child: Container(
-        height: 245,
-        padding: const EdgeInsets.fromLTRB(
-          16,
-          18,
-          16,
-          12,
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: AppColors.borderMint,
-          ),
-        ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                _buildLegendDot(
-                  AppColors.mint,
-                  'Mood',
-                ),
-
-                const SizedBox(width: 14),
-
-                _buildLegendDot(
-                  AppColors.navy,
-                  'Energy',
-                ),
-
-                const Spacer(),
-
-                Text(
-                  _selectedPeriod == 0
-                      ? 'Daily average / 10'
-                      : _selectedPeriod == 1
-                      ? '30-day trend / 10'
-                      : '3-month trend / 10',
-                  style: const TextStyle(
-                    color: Colors.black45,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            Expanded(
-              child: CustomPaint(
-                painter: _MoodChartPainter(
-                  moodValues: data.moodValues,
-                  energyValues: data.energyValues,
-                ),
-                child: const SizedBox.expand(),
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Row(
-              mainAxisAlignment:
-              MainAxisAlignment.spaceBetween,
-              children: data.chartLabels.map(
-                    (label) {
-                  return Text(
-                    label,
-                    style: const TextStyle(
-                      color: Colors.black38,
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  );
-                },
-              ).toList(),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildLegendDot(
-      Color color,
-      String label,
-      ) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 8,
-          height: 8,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-          ),
-        ),
-
-        const SizedBox(width: 5),
-
-        Text(
-          label,
-          style: const TextStyle(
-            color: Colors.black54,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ============================================================
-  // WELLBEING GRID
-  // ============================================================
-
-  Widget _buildWellbeingGrid() {
-    final data = _currentData;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _buildMetricCard(
-              icon: Icons.favorite_outline_rounded,
-              title: 'Mood',
-              value: data.mood.toStringAsFixed(1),
-              change: _getMetricChange('mood'),
-              positive: _getMetricChangeValue('mood') >= 0,
-            ),
-          ),
-
-          const SizedBox(width: 11),
-
-          Expanded(
-            child: _buildMetricCard(
-              icon: Icons.bolt_outlined,
-              title: 'Energy',
-              value: data.energy.toStringAsFixed(1),
-              change: _getMetricChange('energy'),
-              positive: _getMetricChangeValue('energy') >= 0,
-            ),
-          ),
-
-          const SizedBox(width: 11),
-
-          Expanded(
-            child: _buildMetricCard(
-              icon: Icons.bedtime_outlined,
-              title: 'Sleep',
-              value: data.sleep.toStringAsFixed(1),
-              change: _getMetricChange('sleep'),
-              positive: _getMetricChangeValue('sleep') >= 0,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  double _getMetricChangeValue(String type) {
-    final now = DateTime.now();
-
-    final DateTime startDate;
-
-    switch (_selectedPeriod) {
-      case 0:
-        startDate = now.subtract(
-          const Duration(days: 7),
-        );
-        break;
-
-      case 1:
-        startDate = now.subtract(
-          const Duration(days: 30),
-        );
-        break;
-
-      default:
-        startDate = now.subtract(
-          const Duration(days: 90),
-        );
-        break;
-    }
-
-    final periodCheckIns = _checkIns
-        .where(
-          (checkIn) =>
-      !checkIn.createdAt.isBefore(startDate),
-    )
-        .toList()
-      ..sort(
-            (a, b) => a.createdAt.compareTo(b.createdAt),
-      );
-
-    if (periodCheckIns.length < 2) {
-      return 0;
-    }
-
-    double firstValue;
-    double lastValue;
-
-    switch (type) {
-      case 'mood':
-        firstValue = _moodToValue(
-          periodCheckIns.first.mood,
-        );
-        lastValue = _moodToValue(
-          periodCheckIns.last.mood,
-        );
-        break;
-
-      case 'energy':
-        firstValue =
-            periodCheckIns.first.energyLevel.toDouble();
-        lastValue =
-            periodCheckIns.last.energyLevel.toDouble();
-        break;
-
-      case 'sleep':
-        firstValue =
-            periodCheckIns.first.sleepQuality.toDouble();
-        lastValue =
-            periodCheckIns.last.sleepQuality.toDouble();
-        break;
-
-      default:
-        return 0;
-    }
-
-    return lastValue - firstValue;
-  }
-
-  String _getMetricChange(String type) {
-    final now = DateTime.now();
-
-    final DateTime startDate;
-
-    switch (_selectedPeriod) {
-      case 0:
-        startDate = now.subtract(
-          const Duration(days: 7),
-        );
-        break;
-
-      case 1:
-        startDate = now.subtract(
-          const Duration(days: 30),
-        );
-        break;
-
-      default:
-        startDate = now.subtract(
-          const Duration(days: 90),
-        );
-        break;
-    }
-
-    final periodCheckIns = _checkIns
-        .where(
-          (checkIn) =>
-      !checkIn.createdAt.isBefore(startDate),
-    )
-        .toList()
-      ..sort(
-            (a, b) => a.createdAt.compareTo(b.createdAt),
-      );
-
-    if (periodCheckIns.length < 2) {
-      return '+0.0';
-    }
-
-    double firstValue;
-    double lastValue;
-
-    switch (type) {
-      case 'mood':
-        firstValue = _moodToValue(
-          periodCheckIns.first.mood,
-        );
-        lastValue = _moodToValue(
-          periodCheckIns.last.mood,
-        );
-        break;
-
-      case 'energy':
-        firstValue =
-            periodCheckIns.first.energyLevel.toDouble();
-        lastValue =
-            periodCheckIns.last.energyLevel.toDouble();
-        break;
-
-      case 'sleep':
-        firstValue =
-            periodCheckIns.first.sleepQuality.toDouble();
-        lastValue =
-            periodCheckIns.last.sleepQuality.toDouble();
-        break;
-
-      default:
-        return '+0.0';
-    }
-
-    final change = lastValue - firstValue;
-
-    if (change > 0) {
-      return '+${change.toStringAsFixed(1)}';
-    }
-
-    return change.toStringAsFixed(1);
-  }
-
-  Widget _buildMetricCard({
-    required IconData icon,
-    required String title,
-    required String value,
-    required String change,
-    required bool positive,
-  }) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        12,
-        14,
-        12,
-        13,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: AppColors.borderMint,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment:
-        CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              color: AppColors.lightMint,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              icon,
-              color: AppColors.mint,
-              size: 18,
-            ),
-          ),
-
-          const SizedBox(height: 13),
-
-          Text(
-            title,
-            style: const TextStyle(
-              color: Colors.black45,
-              fontSize: 10,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-
-          const SizedBox(height: 3),
-
-          Text(
-            value,
-            style: const TextStyle(
-              color: AppColors.navy,
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-
-          const SizedBox(height: 2),
-
-          Row(
-            children: [
-              Icon(
-                positive
-                    ? Icons.arrow_upward_rounded
-                    : Icons.arrow_downward_rounded,
-                color: positive
-                    ? AppColors.mint
-                    : Colors.redAccent,
-                size: 11,
-              ),
-
-              const SizedBox(width: 2),
-
-              Text(
-                change,
-                style: TextStyle(
-                  color: positive
-                      ? AppColors.mint
-                      : Colors.redAccent,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -2591,96 +2319,78 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget _buildEmotionCard() {
     final emotions = _currentData.emotions;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(17),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: AppColors.borderMint,
-          ),
-        ),
-        child: Column(
-          children: emotions.map(
-                (emotion) {
-              return Padding(
-                padding: const EdgeInsets.only(
-                  bottom: 14,
+    return _card(
+      radius: 22,
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 6),
+      child: Column(
+        children: emotions.map((emotion) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: emotion.negative
+                        ? const Color(0xFFFFF4F0)
+                        : AppColors.lightMint,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    emotion.icon,
+                    size: 18,
+                    color: emotion.negative
+                        ? const Color(0xFFE68A69)
+                        : AppColors.mint,
+                  ),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 35,
-                      height: 35,
-                      decoration: BoxDecoration(
-                        color: emotion.negative
-                            ? const Color(0xFFFFF4F0)
-                            : AppColors.lightMint,
-                        borderRadius:
-                        BorderRadius.circular(10),
-                      ),
-                      child: Icon(
-                        emotion.icon,
-                        size: 17,
-                        color: emotion.negative
-                            ? const Color(0xFFE68A69)
+                const SizedBox(width: 11),
+                SizedBox(
+                  width: 76,
+                  child: Text(
+                    emotion.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(20),
+                    child: LinearProgressIndicator(
+                      value: emotion.value,
+                      minHeight: 7,
+                      backgroundColor: AppColors.lightMint,
+                      valueColor: AlwaysStoppedAnimation(
+                        emotion.negative
+                            ? const Color(0xFFE6A18A)
                             : AppColors.mint,
                       ),
                     ),
-
-                    const SizedBox(width: 11),
-
-                    SizedBox(
-                      width: 68,
-                      child: Text(
-                        emotion.name,
-                        style: const TextStyle(
-                          color: AppColors.navy,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-
-                    Expanded(
-                      child: ClipRRect(
-                        borderRadius:
-                        BorderRadius.circular(20),
-                        child: LinearProgressIndicator(
-                          value: emotion.value,
-                          minHeight: 7,
-                          backgroundColor:
-                          AppColors.lightMint,
-                          valueColor:
-                          AlwaysStoppedAnimation(
-                            emotion.negative
-                                ? const Color(0xFFE6A18A)
-                                : AppColors.mint,
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(width: 9),
-
-                    Text(
-                      '${(emotion.value * 100).round()}%',
-                      style: const TextStyle(
-                        color: Colors.black45,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              );
-            },
-          ).toList(),
-        ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 34,
+                  child: Text(
+                    '${(emotion.value * 100).round()}%',
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(
+                      color: Colors.black45,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }).toList(),
       ),
     );
   }
@@ -2692,70 +2402,45 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget _buildInsightCard() {
     final data = _currentData;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: AppColors.lightMint,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: AppColors.borderMint,
+    return _card(
+      color: AppColors.lightMint,
+      radius: 22,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _iconBox(
+            Icons.auto_awesome_rounded,
+            size: 42,
+            iconSize: 21,
+            background: Colors.white,
           ),
-        ),
-        child: Row(
-          crossAxisAlignment:
-          CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius:
-                BorderRadius.circular(13),
-              ),
-              child: const Icon(
-                Icons.auto_awesome_rounded,
-                color: AppColors.mint,
-                size: 21,
-              ),
-            ),
-
-            const SizedBox(width: 13),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    data.insightTitle,
-                    style: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
+          const SizedBox(width: 13),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  data.insightTitle,
+                  style: const TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
                   ),
-
-                  const SizedBox(height: 7),
-
-                  Text(
-                    data.insightText,
-                    style: const TextStyle(
-                      color: Colors.black54,
-                      fontSize: 11.5,
-                      height: 1.55,
-                      fontWeight: FontWeight.w500,
-                    ),
+                ),
+                const SizedBox(height: 7),
+                Text(
+                  data.insightText,
+                  style: const TextStyle(
+                    color: Colors.black54,
+                    fontSize: 12.5,
+                    height: 1.55,
+                    fontWeight: FontWeight.w500,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -2765,33 +2450,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
   // ============================================================
 
   Widget _buildMilestonesCard() {
-    final now = DateTime.now();
-
-    final DateTime startDate;
-
-    switch (_selectedPeriod) {
-      case 0:
-        startDate = now.subtract(
-          const Duration(days: 7),
-        );
-        break;
-
-      case 1:
-        startDate = now.subtract(
-          const Duration(days: 30),
-        );
-        break;
-
-      default:
-        startDate = now.subtract(
-          const Duration(days: 90),
-        );
-        break;
-    }
-
-    final periodCheckIns = _checkIns.where((checkIn) {
-      return !checkIn.createdAt.isBefore(startDate);
-    }).toList();
+    final periodCheckIns = _periodCheckIns();
 
     final checkInDates = periodCheckIns
         .map(
@@ -2808,9 +2467,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
     final List<_MilestoneData> milestones;
 
     switch (_selectedPeriod) {
-    // ----------------------------------------------------------
     // 7 DAYS
-    // ----------------------------------------------------------
       case 0:
         milestones = [
           _MilestoneData(
@@ -2840,9 +2497,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ];
         break;
 
-    // ----------------------------------------------------------
     // 30 DAYS
-    // ----------------------------------------------------------
       case 1:
         milestones = [
           _MilestoneData(
@@ -2872,9 +2527,7 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ];
         break;
 
-    // ----------------------------------------------------------
     // 3 MONTHS
-    // ----------------------------------------------------------
       default:
         milestones = [
           _MilestoneData(
@@ -2914,133 +2567,93 @@ class _InsightsScreenState extends State<InsightsScreen> {
         ? '30-day'
         : '3-month';
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20),
-      child: Container(
-        padding: const EdgeInsets.all(17),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: AppColors.borderMint,
+    return _card(
+      radius: 22,
+      padding: const EdgeInsets.all(17),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _iconBox(Icons.auto_awesome_rounded, size: 42, iconSize: 21),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Your milestones',
+                      style: TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Your $periodName journey',
+                      style: const TextStyle(
+                        color: Colors.black45,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '$unlockedCount/${milestones.length}',
+                style: const TextStyle(
+                  color: AppColors.mint,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: AppColors.lightMint,
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: const Icon(
-                    Icons.auto_awesome_rounded,
-                    color: AppColors.mint,
-                    size: 21,
-                  ),
-                ),
-
-                const SizedBox(width: 12),
-
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Your milestones',
-                        style: TextStyle(
-                          color: AppColors.navy,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-
-                      const SizedBox(height: 3),
-
-                      Text(
-                        'Your $periodName journey',
-                        style: const TextStyle(
-                          color: Colors.black45,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                Text(
-                  '$unlockedCount/${milestones.length}',
-                  style: const TextStyle(
-                    color: AppColors.mint,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
+          const SizedBox(height: 17),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: LinearProgressIndicator(
+              value: milestones.isEmpty ? 0 : unlockedCount / milestones.length,
+              minHeight: 6,
+              backgroundColor: AppColors.lightMint,
+              valueColor: const AlwaysStoppedAnimation(AppColors.mint),
             ),
+          ),
+          const SizedBox(height: 17),
+          LayoutBuilder(
+            builder: (context, c) {
+              final cols = c.maxWidth >= 560 ? 4 : 2;
 
-            const SizedBox(height: 17),
-
-            ClipRRect(
-              borderRadius: BorderRadius.circular(20),
-              child: LinearProgressIndicator(
-                value: milestones.isEmpty
-                    ? 0
-                    : unlockedCount / milestones.length,
-                minHeight: 6,
-                backgroundColor: AppColors.lightMint,
-                valueColor:
-                const AlwaysStoppedAnimation(
-                  AppColors.mint,
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: milestones.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  mainAxisExtent: 58,
                 ),
-              ),
-            ),
-
-            const SizedBox(height: 17),
-
-            GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: milestones.length,
-              gridDelegate:
-              const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 9,
-                mainAxisSpacing: 9,
-                childAspectRatio: 2.25,
-              ),
-              itemBuilder: (context, index) {
-                return _buildMilestone(
-                  milestones[index],
-                );
-              },
-            ),
-          ],
-        ),
+                itemBuilder: (context, index) {
+                  return _buildMilestone(milestones[index]);
+                },
+              );
+            },
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildMilestone(
-      _MilestoneData milestone,
-      ) {
+  Widget _buildMilestone(_MilestoneData milestone) {
     final unlocked = milestone.unlocked;
 
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: 8,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: unlocked
-            ? AppColors.lightMint
-            : const Color(0xFFF8FAF9),
+        color: unlocked ? AppColors.lightMint : const Color(0xFFF8FAF9),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: unlocked
@@ -3051,12 +2664,10 @@ class _InsightsScreenState extends State<InsightsScreen> {
       child: Row(
         children: [
           Container(
-            width: 31,
-            height: 31,
+            width: 32,
+            height: 32,
             decoration: BoxDecoration(
-              color: unlocked
-                  ? Colors.white
-                  : const Color(0xFFF1F4F3),
+              color: unlocked ? Colors.white : const Color(0xFFF1F4F3),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -3067,14 +2678,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
               size: 16,
             ),
           ),
-
-          const SizedBox(width: 7),
-
+          const SizedBox(width: 8),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   milestone.title,
@@ -3083,46 +2691,35 @@ class _InsightsScreenState extends State<InsightsScreen> {
                   style: TextStyle(
                     color: unlocked
                         ? AppColors.navy
-                        : AppColors.navy.withValues(
-                      alpha: 0.42,
-                    ),
-                    fontSize: 9.5,
+                        : AppColors.navy.withValues(alpha: 0.5),
+                    fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-
                 const SizedBox(height: 2),
-
                 Text(
-                  unlocked
-                      ? 'Unlocked'
-                      : milestone.subtitle,
+                  unlocked ? 'Unlocked' : milestone.subtitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: unlocked
-                        ? AppColors.mint
-                        : Colors.black38,
-                    fontSize: 8,
+                    color: unlocked ? AppColors.mint : Colors.black45,
+                    fontSize: 10,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
           ),
-
           if (unlocked)
             const Icon(
               Icons.check_circle_rounded,
               color: AppColors.mint,
-              size: 15,
+              size: 16,
             )
           else
             Icon(
               Icons.lock_outline_rounded,
-              color: AppColors.navy.withValues(
-                alpha: 0.22,
-              ),
+              color: AppColors.navy.withValues(alpha: 0.25),
               size: 14,
             ),
         ],
@@ -3137,126 +2734,92 @@ class _InsightsScreenState extends State<InsightsScreen> {
   Widget _buildStreakCard() {
     final data = _currentData;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20,
-      ),
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: AppColors.borderMint,
-          ),
-        ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 43,
-                  height: 43,
-                  decoration: BoxDecoration(
-                    color: AppColors.lightMint,
-                    borderRadius:
-                    BorderRadius.circular(13),
-                  ),
-                  child: const Icon(
-                    Icons.local_fire_department_outlined,
-                    color: AppColors.mint,
-                    size: 22,
-                  ),
-                ),
-
-                const SizedBox(width: 12),
-
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment:
-                    CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '${data.streak} day streak',
-                        style: const TextStyle(
-                          color: AppColors.navy,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-
-                      const SizedBox(height: 3),
-
-                      Text(
-                        data.streakMessage,
-                        style: const TextStyle(
-                          color: Colors.black45,
-                          fontSize: 10.5,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                Text(
-                  '${data.streak} / ${data.streakGoal}',
-                  style: const TextStyle(
-                    color: AppColors.mint,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 18),
-
-            Row(
-              mainAxisAlignment:
-              MainAxisAlignment.spaceBetween,
-              children: List.generate(
-                data.streakDays.length,
-                    (index) {
-                  final completed =
-                  data.streakDays[index];
-
-                  return Column(
-                    children: [
-                      Container(
-                        width: 29,
-                        height: 29,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: completed
-                              ? AppColors.mint
-                              : AppColors.lightMint,
-                        ),
-                        child: completed
-                            ? const Icon(
-                          Icons.check_rounded,
-                          color: Colors.white,
-                          size: 16,
-                        )
-                            : null,
-                      ),
-
-                      const SizedBox(height: 6),
-
-                      Text(
-                        data.streakLabels[index],
-                        style: const TextStyle(
-                          color: Colors.black38,
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  );
-                },
+    return _card(
+      radius: 22,
+      child: Column(
+        children: [
+          Row(
+            children: [
+              _iconBox(
+                Icons.local_fire_department_outlined,
+                size: 43,
+                iconSize: 22,
               ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${data.streak} day streak',
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      data.streakMessage,
+                      style: const TextStyle(
+                        color: Colors.black45,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '${data.streak} / ${data.streakGoal}',
+                style: const TextStyle(
+                  color: AppColors.mint,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: List.generate(
+              data.streakDays.length,
+                  (index) {
+                final completed = data.streakDays[index];
+
+                return Column(
+                  children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color:
+                        completed ? AppColors.mint : AppColors.lightMint,
+                      ),
+                      child: completed
+                          ? const Icon(
+                        Icons.check_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      )
+                          : null,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      data.streakLabels[index],
+                      style: const TextStyle(
+                        color: Colors.black45,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -3363,10 +2926,7 @@ class _MoodChartPainter extends CustomPainter {
   });
 
   @override
-  void paint(
-      Canvas canvas,
-      Size size,
-      ) {
+  void paint(Canvas canvas, Size size) {
     final gridPaint = Paint()
       ..color = const Color(0xFFEAF1EE)
       ..strokeWidth = 1;
@@ -3392,9 +2952,7 @@ class _MoodChartPainter extends CustomPainter {
     const horizontalLines = 4;
 
     for (int i = 0; i <= horizontalLines; i++) {
-      final y = size.height *
-          i /
-          horizontalLines;
+      final y = size.height * i / horizontalLines;
 
       canvas.drawLine(
         Offset(0, y),
@@ -3403,29 +2961,20 @@ class _MoodChartPainter extends CustomPainter {
       );
     }
 
-    if (moodValues.isEmpty ||
-        energyValues.isEmpty) {
+    if (moodValues.isEmpty || energyValues.isEmpty) {
       return;
     }
 
     final count = moodValues.length;
 
-    Offset pointFor(
-        int index,
-        double value,
-        ) {
+    Offset pointFor(int index, double value) {
       final x = count == 1
           ? size.width / 2
-          : index *
-          size.width /
-          (count - 1);
+          : index * size.width / (count - 1);
 
-      final normalized =
-      ((value - 1) / 9).clamp(0.0, 1.0);
+      final normalized = ((value - 1) / 9).clamp(0.0, 1.0);
 
-      final y =
-          size.height -
-              normalized * size.height;
+      final y = size.height - normalized * size.height;
 
       return Offset(x, y);
     }
@@ -3435,97 +2984,39 @@ class _MoodChartPainter extends CustomPainter {
     final fillPath = Path();
 
     for (int i = 0; i < count; i++) {
-      final moodPoint =
-      pointFor(i, moodValues[i]);
-
-      final energyPoint =
-      pointFor(i, energyValues[i]);
+      final moodPoint = pointFor(i, moodValues[i]);
+      final energyPoint = pointFor(i, energyValues[i]);
 
       if (i == 0) {
-        moodPath.moveTo(
-          moodPoint.dx,
-          moodPoint.dy,
-        );
+        moodPath.moveTo(moodPoint.dx, moodPoint.dy);
+        energyPath.moveTo(energyPoint.dx, energyPoint.dy);
 
-        energyPath.moveTo(
-          energyPoint.dx,
-          energyPoint.dy,
-        );
-
-        fillPath.moveTo(
-          moodPoint.dx,
-          size.height,
-        );
-
-        fillPath.lineTo(
-          moodPoint.dx,
-          moodPoint.dy,
-        );
+        fillPath.moveTo(moodPoint.dx, size.height);
+        fillPath.lineTo(moodPoint.dx, moodPoint.dy);
       } else {
-        moodPath.lineTo(
-          moodPoint.dx,
-          moodPoint.dy,
-        );
+        moodPath.lineTo(moodPoint.dx, moodPoint.dy);
+        energyPath.lineTo(energyPoint.dx, energyPoint.dy);
 
-        energyPath.lineTo(
-          energyPoint.dx,
-          energyPoint.dy,
-        );
-
-        fillPath.lineTo(
-          moodPoint.dx,
-          moodPoint.dy,
-        );
+        fillPath.lineTo(moodPoint.dx, moodPoint.dy);
       }
     }
 
-    fillPath.lineTo(
-      size.width,
-      size.height,
-    );
-
+    fillPath.lineTo(size.width, size.height);
     fillPath.close();
 
-    canvas.drawPath(
-      fillPath,
-      moodFillPaint,
-    );
+    canvas.drawPath(fillPath, moodFillPaint);
+    canvas.drawPath(moodPath, moodPaint);
+    canvas.drawPath(energyPath, energyPaint);
 
-    canvas.drawPath(
-      moodPath,
-      moodPaint,
-    );
-
-    canvas.drawPath(
-      energyPath,
-      energyPaint,
-    );
-
-    // ------------------------------------------------------------
-    // MOOD POINTS
-    // ------------------------------------------------------------
-
+    // Mood points
     for (int i = 0; i < count; i++) {
-      final point =
-      pointFor(i, moodValues[i]);
+      final point = pointFor(i, moodValues[i]);
 
-      canvas.drawCircle(
-        point,
-        4,
-        Paint()..color = AppColors.mint,
-      );
-
-      canvas.drawCircle(
-        point,
-        2,
-        Paint()..color = Colors.white,
-      );
+      canvas.drawCircle(point, 4, Paint()..color = AppColors.mint);
+      canvas.drawCircle(point, 2, Paint()..color = Colors.white);
     }
 
-    // ------------------------------------------------------------
-    // BASELINE
-    // ------------------------------------------------------------
-
+    // Baseline
     canvas.drawLine(
       Offset(0, size.height),
       Offset(size.width, size.height),
@@ -3534,9 +3025,7 @@ class _MoodChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(
-      covariant _MoodChartPainter oldDelegate,
-      ) {
+  bool shouldRepaint(covariant _MoodChartPainter oldDelegate) {
     return oldDelegate.moodValues != moodValues ||
         oldDelegate.energyValues != energyValues;
   }

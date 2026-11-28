@@ -11,13 +11,13 @@ import 'assessments/assessments_screen.dart';
 import 'mood_screen.dart';
 import 'emotion_screen.dart';
 import 'progress_screen.dart';
-import 'weekly_wellbeing_screen.dart';
 import 'exercise/calm_grounding_screen.dart';
 import 'exercise/exam_pressure_reset_screen.dart';
 import 'exercise/focus_reset_screen.dart';
 import 'exercise/sleep_wind_down_screen.dart';
 import 'exercise/stress_release_screen.dart';
 import 'exercise/thought_reset_screen.dart';
+import 'insights_screen.dart';
 
 import '../../core/services/student_wellbeing_calculator.dart';
 
@@ -453,6 +453,17 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
       MaterialPageRoute(builder: (_) => screen),
     );
   }
+  void _openInsights() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (routeContext) => InsightsScreen(
+          // Back button on the Insights screen returns to this screen.
+          onBackToHome: () => Navigator.pop(routeContext),
+        ),
+      ),
+    );
+  }
 
   void _openRecommendedAction() {
     if (_hasLowRecovery) {
@@ -582,12 +593,12 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
             builder: (context, constraints) {
               final w = constraints.maxWidth;
               final isDesktop = w >= _Bp.desktop;
+              final isMobile = w < _Bp.tablet;
               final hPad = w >= _Bp.tablet ? 32.0 : 20.0;
 
               return Column(
                 children: [
-                  // Fixed header with the mint line underneath.
-                  _buildHeader(hPad),
+                  _buildHeader(hPad, isDesktop: isDesktop, isMobile: isMobile),
                   Expanded(
                     child: Align(
                       alignment: Alignment.topCenter,
@@ -881,7 +892,11 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
   // HEADER (no back button, mint line below)
   // ---------------------------------------------------------------------------
 
-  Widget _buildHeader(double hPad) {
+  Widget _buildHeader(
+      double hPad, {
+        required bool isDesktop,
+        required bool isMobile,
+      }) {
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -892,12 +907,19 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
             children: [
               Row(
                 children: [
+                  // Back button: mobile & tablet only (same as Check-in screen)
+                  if (!isDesktop) ...[
+                    _buildBackButton(),
+                    const SizedBox(width: 14),
+                  ],
                   const Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Student Wellbeing',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: _ink,
                             fontSize: 21,
@@ -908,6 +930,8 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                         SizedBox(height: 2),
                         Text(
                           'Your personal student checkpoint',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             color: _muted,
                             fontSize: 12.5,
@@ -917,46 +941,83 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                       ],
                     ),
                   ),
+                  const SizedBox(width: 10),
                   if (_showResults)
                     _clickable(
                       onTap: _resetCheckpoint,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 11),
-                        decoration: BoxDecoration(
-                          color: _lightMint,
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.edit_rounded, color: _mint, size: 16),
-                            SizedBox(width: 6),
-                            Text(
-                              'New check-in',
-                              style: TextStyle(
-                                color: _mint,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
+                      child: Tooltip(
+                        message: 'New check-in',
+                        child: Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isMobile ? 11 : 14,
+                            vertical: 11,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _lightMint,
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.edit_rounded,
+                                  color: _mint, size: 16),
+                              // Label hidden on phones so the title has room
+                              if (!isMobile) ...[
+                                const SizedBox(width: 6),
+                                const Text(
+                                  'New check-in',
+                                  style: TextStyle(
+                                    color: _mint,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
                       ),
                     )
                   else
-                    _iconBox(Icons.auto_awesome_rounded,
-                        size: 42, iconSize: 20),
+                    _iconBox(Icons.auto_awesome_rounded, size: 42, iconSize: 20),
                 ],
               ),
               const SizedBox(height: 14),
-              // Mint line: same width as the page content, not the full screen.
               Container(
                 height: 1.5,
                 width: double.infinity,
                 color: _mint.withOpacity(0.55),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+
+  Widget _buildBackButton() {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: Material(
+        color: _white,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          // onBackToHome is optional on this screen, so fall back to a normal pop.
+          onTap: widget.onBackToHome ?? () => Navigator.maybePop(context),
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _border),
+            ),
+            child: const Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: _navy,
+              size: 18,
+            ),
           ),
         ),
       ),
@@ -973,61 +1034,46 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: _navy,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: _navy.withOpacity(0.12),
+            blurRadius: 22,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(28),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              right: -50,
-              top: -60,
-              child: Container(
-                width: 150,
-                height: 150,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: _mint.withOpacity(0.18),
-                    width: 24,
-                  ),
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Understand what is\nhappening right now.',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 27,
+              height: 1.14,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.7,
+            ),
+          ),
+          const SizedBox(height: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Text(
+              'Tell MindMate what you are dealing with and get a clearer picture of your pressure, focus and recovery.',
+              style: TextStyle(
+                color: Colors.white.withOpacity(0.74),
+                fontSize: 13.5,
+                height: 1.55,
+                fontWeight: FontWeight.w500,
               ),
             ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Understand what is\nhappening right now.',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 27,
-                    height: 1.14,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.7,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 440),
-                  child: Text(
-                    'Tell MindMate what you are dealing with and get a clearer picture of your pressure, focus and recovery.',
-                    style: TextStyle(
-                      color: Colors.white.withOpacity(0.74),
-                      fontSize: 13.5,
-                      height: 1.55,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
+
 
   // ---------------------------------------------------------------------------
   // FORM
@@ -2432,10 +2478,10 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
           ),
           _historyCard(
             icon: Icons.calendar_month_rounded,
-            title: 'Weekly wellbeing',
+            title: 'View Insight',
             subtitle:
-            'Review your weekly check-ins, mood and recovery patterns.',
-            onTap: () => _openScreen(const WeeklyWellbeingScreen()),
+            'Review your weekly, monthly and yearly insights from your check-ins',
+            onTap: _openInsights,
           ),
         ),
       ],
