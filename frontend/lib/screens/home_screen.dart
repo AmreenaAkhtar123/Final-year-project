@@ -939,9 +939,13 @@ class _HomeFeedState extends State<_HomeFeed> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1280),
-            child: CustomScrollView(
-              physics: const BouncingScrollPhysics(),
-              slivers: [
+            child: ScrollConfiguration(
+              behavior: ScrollConfiguration.of(context).copyWith(
+                scrollbars: false,
+              ),
+              child: CustomScrollView(
+                physics: const BouncingScrollPhysics(),
+                slivers: [
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(hPad, topPad, hPad, 40),
                   sliver: SliverToBoxAdapter(
@@ -1005,6 +1009,7 @@ class _HomeFeedState extends State<_HomeFeed> {
                   ),
                 ),
               ],
+            ),
             ),
           ),
         );

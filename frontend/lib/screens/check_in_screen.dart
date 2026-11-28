@@ -104,17 +104,20 @@ class _CheckInScreenState extends State<CheckInScreen> {
   // PROGRESS
   // ==========================================================
 
-  List<MapEntry<String, bool>> get _steps => [
-    MapEntry('Overall mood', _selectedMood != -1),
-    MapEntry('Mood intensity', _intensitySelected),
-    MapEntry('Emotions', _selectedEmotions.isNotEmpty),
-    MapEntry('Energy level', _energySelected),
-    MapEntry('Sleep quality', _sleepSelected),
-    MapEntry('Influences', _selectedFactors.isNotEmpty),
-  ];
+  List<MapEntry<String, bool>> get _steps =>
+      [
+        MapEntry('Overall mood', _selectedMood != -1),
+        MapEntry('Mood intensity', _intensitySelected),
+        MapEntry('Emotions', _selectedEmotions.isNotEmpty),
+        MapEntry('Energy level', _energySelected),
+        MapEntry('Sleep quality', _sleepSelected),
+        MapEntry('Influences', _selectedFactors.isNotEmpty),
+      ];
 
   double _calculateProgress() {
-    final done = _steps.where((s) => s.value).length;
+    final done = _steps
+        .where((s) => s.value)
+        .length;
     return done / _steps.length;
   }
 
@@ -474,33 +477,35 @@ class _CheckInScreenState extends State<CheckInScreen> {
                     ),
                     const SizedBox(height: 10),
                     ...analysis.suggestions.map(
-                          (suggestion) => Padding(
-                        padding: const EdgeInsets.only(bottom: 9),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Padding(
-                              padding: EdgeInsets.only(top: 2),
-                              child: Icon(
-                                Icons.check_circle_rounded,
-                                color: AppColors.mint,
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 9),
-                            Expanded(
-                              child: Text(
-                                suggestion,
-                                style: TextStyle(
-                                  color: AppColors.navy.withValues(alpha: 0.7),
-                                  fontSize: 13,
-                                  height: 1.5,
+                          (suggestion) =>
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 9),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Padding(
+                                  padding: EdgeInsets.only(top: 2),
+                                  child: Icon(
+                                    Icons.check_circle_rounded,
+                                    color: AppColors.mint,
+                                    size: 18,
+                                  ),
                                 ),
-                              ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Text(
+                                    suggestion,
+                                    style: TextStyle(
+                                      color: AppColors.navy.withValues(
+                                          alpha: 0.7),
+                                      fontSize: 13,
+                                      height: 1.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
+                          ),
                     ),
                     const SizedBox(height: 10),
                     SizedBox(
@@ -583,8 +588,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
     );
   }
 
-  Widget _cardHeader(
-      IconData icon,
+  Widget _cardHeader(IconData icon,
       String title,
       String subtitle, {
         Widget? trailing,
@@ -1154,7 +1158,9 @@ class _CheckInScreenState extends State<CheckInScreen> {
 
 
   Widget _buildTopBar({required bool wide}) {
-    final done = _steps.where((s) => s.value).length;
+    final done = _steps
+        .where((s) => s.value)
+        .length;
 
     return Row(
       children: [
@@ -1609,6 +1615,7 @@ class _CheckInScreenState extends State<CheckInScreen> {
     );
   }
 
+
   /// Desktop: fixed left panel + independently scrolling form.
   Widget _buildWideBody(double hPad) {
     return Row(
@@ -1616,28 +1623,38 @@ class _CheckInScreenState extends State<CheckInScreen> {
       children: [
         SizedBox(
           width: 360 + hPad,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(hPad, 6, 22, 32),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildIntro(wide: true),
-                const SizedBox(height: 26),
-                _buildProgressPanel(),
-                const SizedBox(height: 18),
-                _buildSubmitButton(),
-                const SizedBox(height: 14),
-                _buildPrivacyNote(),
-              ],
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              scrollbars: false,
+            ),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(hPad, 6, 22, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildIntro(wide: true),
+                  const SizedBox(height: 26),
+                  _buildProgressPanel(),
+                  const SizedBox(height: 18),
+                  _buildSubmitButton(),
+                  const SizedBox(height: 14),
+                  _buildPrivacyNote(),
+                ],
+              ),
             ),
           ),
         ),
         Expanded(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(6, 6, hPad, 40),
-            child: Column(
-              children: _formSections(true, true),
+          child: ScrollConfiguration(
+            behavior: ScrollConfiguration.of(context).copyWith(
+              scrollbars: false,
+            ),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(6, 6, hPad, 40),
+              child: Column(
+                children: _formSections(true, true),
+              ),
             ),
           ),
         ),
@@ -1645,31 +1662,38 @@ class _CheckInScreenState extends State<CheckInScreen> {
     );
   }
 
+
   /// Mobile / tablet: single scrolling column of cards.
   Widget _buildNarrowBody(double hPad, bool medium) {
-    return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 36),
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 820),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildIntro(wide: false),
-              const SizedBox(height: 20),
-              _buildProgressCompact(),
-              const SizedBox(height: 22),
-              ..._formSections(medium, medium),
-              const SizedBox(height: 24),
-              _buildSubmitButton(),
-              const SizedBox(height: 16),
-              _buildPrivacyNote(),
-            ],
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(
+        scrollbars: false,
+      ),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 36),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildIntro(wide: false),
+                const SizedBox(height: 20),
+                _buildProgressCompact(),
+                const SizedBox(height: 22),
+                ..._formSections(medium, medium),
+                const SizedBox(height: 24),
+                _buildSubmitButton(),
+                const SizedBox(height: 16),
+                _buildPrivacyNote(),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 }
+

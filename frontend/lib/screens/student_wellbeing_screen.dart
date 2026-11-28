@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -19,6 +20,16 @@ import 'exercise/stress_release_screen.dart';
 import 'exercise/thought_reset_screen.dart';
 
 import '../../core/services/student_wellbeing_calculator.dart';
+
+/// Layout breakpoints
+/// - mobile : < 720   -> single column, 2-column option grids
+/// - tablet : 720-1079 -> single column, wider grids
+/// - desktop: >= 1080 -> two panes (form on the left, live results on the right)
+class _Bp {
+  static const double tablet = 720;
+  static const double desktop = 1080;
+  static const double maxWidth = 1280;
+}
 
 class StudentWellbeingScreen extends StatefulWidget {
   final VoidCallback? onBackToHome;
@@ -40,8 +51,12 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
 
   static const Color _navy = AppColors.navy;
 
-  // Navy is intentionally NOT used for normal text, selected states,
-  // borders, progress indicators, section headers, etc.
+  // Alert (snackbar) color - change here to restyle every alert on this screen.
+  // Alert colors (same as the Sign Up screen)
+  static const Color _alertSuccess = AppColors.mint;
+  static const Color _alertError = Color(0xFFC96F5C);
+
+  // Navy is only used for the hero, insight card, alerts and primary buttons.
   static const Color _ink = Color(0xFF293438);
   static const Color _muted = Color(0xFF738084);
   static const Color _softText = Color(0xFF96A1A4);
@@ -50,7 +65,7 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
   static const Color _lightMint = AppColors.lightMint;
   static const Color _border = AppColors.borderMint;
 
-  static const Color _page = Color(0xFFFCFCFC);
+  static const Color _page = Color(0xFFFAFBFB);
   static const Color _white = Colors.white;
 
   static const Color _softGrey = Color(0xFFF4F7F6);
@@ -69,14 +84,11 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
   TextEditingController();
 
   bool _showResults = false;
+  bool _isSaving = false;
 
   // ---------------------------------------------------------------------------
-  // ORIGINAL / EXISTING ANALYTICS DATA
+  // ANALYTICS DATA (defaults until the student checks in / data is loaded)
   // ---------------------------------------------------------------------------
-  //
-  // These are professional demo values for now.
-  // Later these can be replaced with MongoDB + CheckInService values.
-  //
 
   double _studentPulse = 72;
   double _pressureIndex = 58;
@@ -269,9 +281,14 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
           _effects.isNotEmpty ||
           _pressureSources.isNotEmpty;
 
+  int get _answeredSections => [
+    _struggles,
+    _effects,
+    _pressureSources,
+  ].where((s) => s.isNotEmpty).length;
+
   bool get _hasHighStress =>
-      _effects.contains('stress') ||
-          _effects.contains('overwhelmed');
+      _effects.contains('stress') || _effects.contains('overwhelmed');
 
   bool get _hasLowRecovery =>
       _effects.contains('exhausted') ||
@@ -279,14 +296,11 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
           _effects.contains('emotionally_drained');
 
   bool get _hasFocusIssue =>
-      _effects.contains('cant_focus') ||
-          _struggles.contains('concentration');
+      _effects.contains('cant_focus') || _struggles.contains('concentration');
 
-  bool get _hasMotivationIssue =>
-      _effects.contains('low_motivation');
+  bool get _hasMotivationIssue => _effects.contains('low_motivation');
 
-  bool get _hasOverthinking =>
-      _effects.contains('overthinking');
+  bool get _hasOverthinking => _effects.contains('overthinking');
 
   bool get _hasAcademicPressure =>
       _struggles.contains('assignments') ||
@@ -344,7 +358,8 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     final parts = <String>[];
 
     if (_hasAcademicPressure) {
-      parts.add('You have identified academic demands as part of your current situation.');
+      parts.add(
+          'You have identified academic demands as part of your current situation.');
     }
 
     if (_hasHighStress) {
@@ -352,11 +367,13 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     }
 
     if (_hasLowRecovery) {
-      parts.add('Recovery appears to be an important area to protect right now.');
+      parts.add(
+          'Recovery appears to be an important area to protect right now.');
     }
 
     if (_hasFocusIssue) {
-      parts.add('Difficulty maintaining focus may be connected with the pressure you described.');
+      parts.add(
+          'Difficulty maintaining focus may be connected with the pressure you described.');
     }
 
     if (parts.isEmpty) {
@@ -367,23 +384,12 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // ACTION
+  // ACTIONS
   // ---------------------------------------------------------------------------
 
   Future<void> _generateWellbeingSnapshot() async {
     if (!_hasInput) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text(
-            'Tell MindMate a little about your situation first.',
-          ),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: _navy,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-      );
+      _toast('Tell MindMate a little about your situation first.', isError: true);
       return;
     }
 
@@ -414,10 +420,17 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
       _motivation = result.motivation;
 
       _showResults = true;
+      _isSaving = true;
     });
 
-    // Save the exact snapshot after the local calculations are complete.
+    // NEW: on phones/tablets the results open on their own screen.
+    if (MediaQuery.of(context).size.width < _Bp.desktop) {
+      _openResultsScreen();
+    }
+
     await _saveWellbeingSnapshot();
+
+    if (mounted) setState(() => _isSaving = false);
   }
 
   void _resetCheckpoint() {
@@ -482,6 +495,76 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
   }
 
   // ---------------------------------------------------------------------------
+  // SMALL HELPERS
+  // ---------------------------------------------------------------------------
+
+  double _p(double v) => v.clamp(0.0, 1.0).toDouble();
+
+  /// Pointer cursor on web/desktop + tap handling.
+  Widget _clickable({required VoidCallback onTap, required Widget child}) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: child,
+      ),
+    );
+  }
+
+  Widget _card({
+    required Widget child,
+    EdgeInsets padding = const EdgeInsets.all(18),
+    Color color = _white,
+    double radius = 22,
+    Color? borderColor,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: borderColor ?? _border),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _iconBox(IconData icon, {double size = 40, double iconSize = 19}) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: _lightMint,
+        borderRadius: BorderRadius.circular(size * 0.3),
+      ),
+      child: Icon(icon, color: _mint, size: iconSize),
+    );
+  }
+
+  /// Two blocks side by side when there is room, stacked otherwise.
+  Widget _twoUp(Widget a, Widget b) {
+    return LayoutBuilder(
+      builder: (context, c) {
+        if (c.maxWidth >= 640) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: a),
+              const SizedBox(width: 18),
+              Expanded(child: b),
+            ],
+          );
+        }
+        return Column(
+          children: [a, const SizedBox(height: 28), b],
+        );
+      },
+    );
+  }
+
+  // ---------------------------------------------------------------------------
   // BUILD
   // ---------------------------------------------------------------------------
 
@@ -490,168 +573,392 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     return Scaffold(
       backgroundColor: _page,
       body: SafeArea(
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: _buildTopBar(),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  _buildHero(),
-                  const SizedBox(height: 28),
+        // Hides scrollbars everywhere on this screen (scrolling still works).
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(
+            scrollbars: false,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final isDesktop = w >= _Bp.desktop;
+              final hPad = w >= _Bp.tablet ? 32.0 : 20.0;
 
-                  _buildCheckpointIntro(),
-                  const SizedBox(height: 18),
-
-                  _buildQuestionSection(
-                    number: '01',
-                    title: 'What are you dealing with?',
-                    subtitle:
-                    'Choose anything that feels relevant right now.',
-                    options: _struggleOptions,
-                    selected: _struggles,
-                    allowMultiple: true,
+              return Column(
+                children: [
+                  // Fixed header with the mint line underneath.
+                  _buildHeader(hPad),
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints:
+                        const BoxConstraints(maxWidth: _Bp.maxWidth),
+                        child: isDesktop
+                            ? _buildDesktop(hPad)
+                            : _buildStacked(hPad),
+                      ),
+                    ),
                   ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
 
-                  if (_struggles.contains('something_else')) ...[
-                    const SizedBox(height: 12),
-                    _buildSomethingElseField(),
-                  ],
+  /// Phones & tablets: everything in one scrolling column.
+  Widget _buildStacked(double hPad) {
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 40),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHero(),
+          if (_showResults) ...[
+            const SizedBox(height: 16),
+            _buildLatestSnapshotCard(),
+          ],
+          const SizedBox(height: 24),
+          _buildForm(),
+        ],
+      ),
+    );
+  }
 
-                  const SizedBox(height: 24),
+  // ---------------------------------------------------------------------------
+  // RESULTS SCREEN (phones & tablets)
+  // ---------------------------------------------------------------------------
 
-                  _buildQuestionSection(
-                    number: '02',
-                    title: 'How is it affecting you?',
-                    subtitle:
-                    'Select the experiences that describe how you feel.',
-                    options: _effectOptions,
-                    selected: _effects,
-                    allowMultiple: true,
+  /// Shown on the questions screen when a snapshot already exists.
+  Widget _buildLatestSnapshotCard() {
+    return _clickable(
+      onTap: _openResultsScreen,
+      child: _card(
+        radius: 20,
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            _iconBox(Icons.insights_rounded, size: 44, iconSize: 20),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Your latest snapshot',
+                    style: TextStyle(
+                      color: _ink,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
-
-                  const SizedBox(height: 24),
-
-                  _buildQuestionSection(
-                    number: '03',
-                    title: 'What is creating the most pressure?',
-                    subtitle:
-                    'There can be more than one reason.',
-                    options: _pressureOptions,
-                    selected: _pressureSources,
-                    allowMultiple: true,
+                  SizedBox(height: 3),
+                  Text(
+                    'View the results from your last check-in.',
+                    style: TextStyle(
+                      color: _muted,
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
                   ),
-
-                  const SizedBox(height: 22),
-
-                  _buildUpdateButton(),
-
-                  if (_showResults) ...[
-                    const SizedBox(height: 34),
-                    _buildCurrentState(),
-                    const SizedBox(height: 28),
-                    _buildCoreMetrics(),
-                    const SizedBox(height: 28),
-                    _buildWellbeingAreas(),
-                    const SizedBox(height: 28),
-                    _buildBurnoutSection(),
-                    const SizedBox(height: 28),
-                    _buildMonitor(),
-                    const SizedBox(height: 28),
-                    _buildWhatChanged(),
-                    const SizedBox(height: 28),
-                    _buildAiInsight(),
-                    const SizedBox(height: 28),
-                    _buildRecommendedActions(),
-                    const SizedBox(height: 28),
-                    _buildExistingTools(),
-                    const SizedBox(height: 28),
-                    _buildHistorySection(),
-                  ],
-                ]),
+                ],
               ),
             ),
+            const Icon(Icons.arrow_forward_ios_rounded,
+                color: _mint, size: 14),
           ],
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // TOP BAR
-  // ---------------------------------------------------------------------------
+  void _openResultsScreen() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (routeContext) => _buildResultsPage(routeContext),
+      ),
+    );
+  }
 
-  Widget _buildTopBar() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-      child: Row(
-        children: [
-          GestureDetector(
-            onTap: () {
-              if (widget.onBackToHome != null) {
-                widget.onBackToHome!();
-              } else {
-                Navigator.pop(context);
-              }
+  Widget _buildResultsPage(BuildContext routeContext) {
+    const double contentMax = 900;
+
+    return Scaffold(
+      backgroundColor: _page,
+      body: SafeArea(
+        child: ScrollConfiguration(
+          behavior: ScrollConfiguration.of(routeContext).copyWith(
+            scrollbars: false,
+          ),
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final hPad = c.maxWidth >= _Bp.tablet ? 32.0 : 20.0;
+
+              return Column(
+                children: [
+                  // Header with back button + mint line (same width as content)
+                  Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: contentMax),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                _clickable(
+                                  onTap: () => Navigator.pop(routeContext),
+                                  child: Container(
+                                    width: 42,
+                                    height: 42,
+                                    decoration: BoxDecoration(
+                                      color: _white,
+                                      borderRadius: BorderRadius.circular(13),
+                                      border: Border.all(color: _border),
+                                    ),
+                                    child: const Icon(
+                                      Icons.arrow_back_ios_new_rounded,
+                                      size: 17,
+                                      color: _navy,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                const Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        'Your Wellbeing Snapshot',
+                                        style: TextStyle(
+                                          color: _ink,
+                                          fontSize: 21,
+                                          fontWeight: FontWeight.w800,
+                                          letterSpacing: -0.4,
+                                        ),
+                                      ),
+                                      SizedBox(height: 2),
+                                      Text(
+                                        'Based on your latest check-in',
+                                        style: TextStyle(
+                                          color: _muted,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Container(
+                              height: 1.5,
+                              width: double.infinity,
+                              color: _mint.withOpacity(0.55),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Scrollable results
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints:
+                          const BoxConstraints(maxWidth: contentMax),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(hPad, 24, hPad, 40),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildResults(),
+                                const SizedBox(height: 28),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: 52,
+                                  child: ElevatedButton.icon(
+                                    onPressed: () =>
+                                        Navigator.pop(routeContext),
+                                    icon: const Icon(Icons.edit_rounded,
+                                        size: 17),
+                                    label: const Text(
+                                      'Update my answers',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: _lightMint,
+                                      foregroundColor: _mint,
+                                      elevation: 0,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                        BorderRadius.circular(16),
+                                        side: const BorderSide(
+                                            color: _border),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
             },
-            child: Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: _white,
-                borderRadius: BorderRadius.circular(13),
-                border: Border.all(color: _border),
-              ),
-              child: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: 17,
-                color: _navy,
-              ),
-            ),
           ),
-          const SizedBox(width: 14),
+        ),
+      ),
+    );
+  }
+
+  /// Desktop web: form on the left, live results on the right.
+  Widget _buildDesktop(double hPad) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(hPad, 24, hPad, 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Student Wellbeing',
-                  style: TextStyle(
-                    color: _ink,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.4,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Your personal student checkpoint',
-                  style: TextStyle(
-                    color: _muted,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+            flex: 5,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHero(),
+                  const SizedBox(height: 22),
+                  _buildForm(),
+                ],
+              ),
             ),
           ),
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: _lightMint,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: const Icon(
-              Icons.auto_awesome_rounded,
-              color: _mint,
-              size: 20,
+          const SizedBox(width: 32),
+          Expanded(
+            flex: 7,
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.only(bottom: 40),
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                child: _showResults
+                    ? KeyedSubtree(
+                  key: const ValueKey('results'),
+                  child: _buildResults(),
+                )
+                    : KeyedSubtree(
+                  key: const ValueKey('empty'),
+                  child: _buildEmptyResults(),
+                ),
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // HEADER (no back button, mint line below)
+  // ---------------------------------------------------------------------------
+
+  Widget _buildHeader(double hPad) {
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: _Bp.maxWidth),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 0),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Student Wellbeing',
+                          style: TextStyle(
+                            color: _ink,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Your personal student checkpoint',
+                          style: TextStyle(
+                            color: _muted,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (_showResults)
+                    _clickable(
+                      onTap: _resetCheckpoint,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 11),
+                        decoration: BoxDecoration(
+                          color: _lightMint,
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.edit_rounded, color: _mint, size: 16),
+                            SizedBox(width: 6),
+                            Text(
+                              'New check-in',
+                              style: TextStyle(
+                                color: _mint,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    _iconBox(Icons.auto_awesome_rounded,
+                        size: 42, iconSize: 20),
+                ],
+              ),
+              const SizedBox(height: 14),
+              // Mint line: same width as the page content, not the full screen.
+              Container(
+                height: 1.5,
+                width: double.infinity,
+                color: _mint.withOpacity(0.55),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -662,146 +969,150 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
 
   Widget _buildHero() {
     return Container(
-      padding: const EdgeInsets.all(22),
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: _navy,
-        borderRadius: BorderRadius.circular(30),
-        boxShadow: [
-          BoxShadow(
-            color: _navy.withOpacity(0.14),
-            blurRadius: 26,
-            offset: const Offset(0, 12),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(28),
       ),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -38,
-            top: -48,
-            child: Container(
-              width: 150,
-              height: 150,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: _mint.withOpacity(0.18),
-                  width: 24,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(28),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              right: -50,
+              top: -60,
+              child: Container(
+                width: 150,
+                height: 150,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: _mint.withOpacity(0.18),
+                    width: 24,
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            right: 30,
-            bottom: -60,
-            child: Container(
-              width: 100,
-              height: 100,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: _mint.withOpacity(0.08),
-              ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Understand what is\nhappening right now.',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 27,
+                    height: 1.14,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.7,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Text(
+                    'Tell MindMate what you are dealing with and get a clearer picture of your pressure, focus and recovery.',
+                    style: TextStyle(
+                      color: Colors.white.withOpacity(0.74),
+                      fontSize: 13.5,
+                      height: 1.55,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _mint.withOpacity(0.16),
-                      borderRadius: BorderRadius.circular(100),
-                    ),
-                    child: const Text(
-                      'STUDENT WELLBEING',
-                      style: TextStyle(
-                        color: _mint,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.1,
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  Icon(
-                    Icons.insights_rounded,
-                    color: _mint.withOpacity(0.9),
-                    size: 20,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 22),
-              const Text(
-                'Understand what is\nhappening right now.',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 27,
-                  height: 1.12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.7,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Tell MindMate what you are dealing with and get a clearer picture of your pressure, focus and recovery.',
-                style: TextStyle(
-                  color: Colors.white.withOpacity(0.72),
-                  fontSize: 13.5,
-                  height: 1.55,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   // ---------------------------------------------------------------------------
-  // INTRO
+  // FORM
   // ---------------------------------------------------------------------------
 
-  Widget _buildCheckpointIntro() {
-    return Row(
+  Widget _buildForm() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: _lightMint,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(
-            Icons.tune_rounded,
-            color: _mint,
-            size: 19,
-          ),
+        _buildProgressStrip(),
+        const SizedBox(height: 16),
+        _buildQuestionSection(
+          number: '1',
+          title: 'What are you dealing with?',
+          subtitle: 'Choose anything that feels relevant right now.',
+          options: _struggleOptions,
+          selected: _struggles,
         ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            'A few answers help MindMate personalize your wellbeing snapshot.',
-            style: TextStyle(
-              color: _muted,
-              fontSize: 12.5,
-              height: 1.45,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
+        if (_struggles.contains('something_else')) ...[
+          const SizedBox(height: 12),
+          _buildSomethingElseField(),
+        ],
+        const SizedBox(height: 16),
+        _buildQuestionSection(
+          number: '2',
+          title: 'How is it affecting you?',
+          subtitle: 'Select the experiences that describe how you feel.',
+          options: _effectOptions,
+          selected: _effects,
         ),
+        const SizedBox(height: 16),
+        _buildQuestionSection(
+          number: '3',
+          title: 'What is creating the most pressure?',
+          subtitle: 'There can be more than one reason.',
+          options: _pressureOptions,
+          selected: _pressureSources,
+        ),
+        const SizedBox(height: 20),
+        _buildUpdateButton(),
       ],
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // QUESTION SECTION
-  // ---------------------------------------------------------------------------
+  Widget _buildProgressStrip() {
+    final done = _answeredSections;
+
+    return _card(
+      radius: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Row(
+        children: [
+          _iconBox(Icons.tune_rounded, size: 38, iconSize: 19),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  done == 0
+                      ? 'A few answers personalize your snapshot'
+                      : '$done of 3 sections answered',
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: LinearProgressIndicator(
+                    value: done / 3,
+                    minHeight: 5,
+                    backgroundColor: _softGrey,
+                    valueColor: const AlwaysStoppedAnimation<Color>(_mint),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildQuestionSection({
     required String number,
@@ -809,22 +1120,10 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     required String subtitle,
     required List<_StudentOption> options,
     required Set<String> selected,
-    required bool allowMultiple,
   }) {
-    return Container(
+    return _card(
+      radius: 24,
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: _white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _border),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.025),
-            blurRadius: 18,
-            offset: const Offset(0, 7),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -832,10 +1131,10 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 32,
+                height: 32,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   color: _lightMint,
                   shape: BoxShape.circle,
                 ),
@@ -843,7 +1142,7 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                   number,
                   style: const TextStyle(
                     color: _mint,
-                    fontSize: 11,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -861,10 +1160,10 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: TextStyle(
+                      style: const TextStyle(
                         color: _muted,
                         fontSize: 12,
                         height: 1.35,
@@ -873,119 +1172,138 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                   ],
                 ),
               ),
+              if (selected.isNotEmpty)
+                Container(
+                  padding:
+                  const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: _lightMint,
+                    borderRadius: BorderRadius.circular(100),
+                  ),
+                  child: Text(
+                    '${selected.length} selected',
+                    style: const TextStyle(
+                      color: _mint,
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 18),
-          ...options.map(
-                (option) => Padding(
-              padding: const EdgeInsets.only(bottom: 9),
-              child: _buildSelectableOption(
-                option: option,
-                selected: selected.contains(option.id),
-                onTap: () {
-                  setState(() {
-                    if (selected.contains(option.id)) {
-                      selected.remove(option.id);
-                    } else {
-                      selected.add(option.id);
-                    }
-                  });
+          const SizedBox(height: 16),
+          LayoutBuilder(
+            builder: (context, c) {
+              final cols = c.maxWidth >= 440 ? 3 : 2;
+              return GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: options.length,
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: cols,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                  mainAxisExtent: 116,
+                ),
+                itemBuilder: (context, i) {
+                  final option = options[i];
+                  return _buildSelectableOption(
+                    option: option,
+                    selected: selected.contains(option.id),
+                    onTap: () {
+                      setState(() {
+                        if (selected.contains(option.id)) {
+                          selected.remove(option.id);
+                        } else {
+                          selected.add(option.id);
+                        }
+                      });
+                    },
+                  );
                 },
-              ),
-            ),
+              );
+            },
           ),
         ],
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // SELECTABLE OPTION
-  // ---------------------------------------------------------------------------
-
   Widget _buildSelectableOption({
     required _StudentOption option,
     required bool selected,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
+    return _clickable(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 13,
-          vertical: 12,
-        ),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          // IMPORTANT:
-          // selected = LIGHT MINT, NEVER NAVY.
+          // Selected = light mint, never navy.
           color: selected ? _lightMint : _softGrey,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: selected ? _mint : Colors.transparent,
-            width: selected ? 1.2 : 1,
+            width: 1.3,
           ),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 39,
-              height: 39,
-              decoration: BoxDecoration(
-                color: selected ? _mint.withOpacity(0.14) : _white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                option.icon,
-                color: _mint,
-                size: 19,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    option.title,
-                    style: TextStyle(
-                      color: _ink,
-                      fontSize: 13.5,
-                      fontWeight:
-                      selected ? FontWeight.w800 : FontWeight.w700,
-                    ),
+            Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: selected ? _mint.withOpacity(0.14) : _white,
+                    borderRadius: BorderRadius.circular(11),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    option.subtitle,
-                    style: TextStyle(
-                      color: _muted,
-                      fontSize: 10.5,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected ? _mint : Colors.transparent,
-                border: Border.all(
-                  color: selected ? _mint : _border,
-                  width: 1.5,
+                  child: Icon(option.icon, color: _mint, size: 18),
                 ),
+                const Spacer(),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? _mint : Colors.transparent,
+                    border: Border.all(
+                      color: selected ? _mint : _border,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: selected
+                      ? const Icon(Icons.check_rounded,
+                      color: Colors.white, size: 13)
+                      : null,
+                ),
+              ],
+            ),
+            const Spacer(),
+            Text(
+              option.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _ink,
+                fontSize: 13.5,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
               ),
-              child: selected
-                  ? const Icon(
-                Icons.check_rounded,
-                color: Colors.white,
-                size: 14,
-              )
-                  : null,
+            ),
+            const SizedBox(height: 2),
+            Text(
+              option.subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: _muted,
+                fontSize: 11,
+                height: 1.25,
+              ),
             ),
           ],
         ),
@@ -993,30 +1311,19 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // SOMETHING ELSE
-  // ---------------------------------------------------------------------------
-
   Widget _buildSomethingElseField() {
-    return Container(
+    return _card(
+      color: _lightMint,
+      radius: 20,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _lightMint,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          const Row(
             children: [
-              const Icon(
-                Icons.edit_note_rounded,
-                color: _mint,
-                size: 20,
-              ),
-              const SizedBox(width: 8),
-              const Text(
+              Icon(Icons.edit_note_rounded, color: _mint, size: 20),
+              SizedBox(width: 8),
+              Text(
                 'Tell MindMate in your own words',
                 style: TextStyle(
                   color: _ink,
@@ -1030,10 +1337,7 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
           TextField(
             controller: _somethingElseController,
             maxLines: 3,
-            style: const TextStyle(
-              color: _ink,
-              fontSize: 13,
-            ),
+            style: const TextStyle(color: _ink, fontSize: 13),
             decoration: InputDecoration(
               hintText:
               'For example: I am finding it difficult to balance university and other responsibilities...',
@@ -1050,10 +1354,7 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(
-                  color: _mint,
-                  width: 1.2,
-                ),
+                borderSide: const BorderSide(color: _mint, width: 1.2),
               ),
               contentPadding: const EdgeInsets.all(14),
             ),
@@ -1063,25 +1364,32 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // UPDATE BUTTON
-  // ---------------------------------------------------------------------------
-
   Widget _buildUpdateButton() {
     return SizedBox(
       width: double.infinity,
       height: 54,
       child: ElevatedButton(
-        onPressed: _generateWellbeingSnapshot,
+        onPressed: _isSaving ? null : _generateWellbeingSnapshot,
         style: ElevatedButton.styleFrom(
           backgroundColor: _navy,
           foregroundColor: Colors.white,
+          disabledBackgroundColor: _navy.withOpacity(0.6),
+          disabledForegroundColor: Colors.white70,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(17),
           ),
         ),
-        child: Row(
+        child: _isSaving
+            ? const SizedBox(
+          width: 20,
+          height: 20,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.2,
+            color: Colors.white,
+          ),
+        )
+            : Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
@@ -1093,10 +1401,10 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
             const SizedBox(width: 9),
             Text(
               _showResults
-                  ? 'Update My Wellbeing Snapshot'
-                  : 'See My Wellbeing Snapshot',
+                  ? 'Update my snapshot'
+                  : 'See my wellbeing snapshot',
               style: const TextStyle(
-                fontSize: 13.5,
+                fontSize: 14,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1107,34 +1415,126 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
   }
 
   // ---------------------------------------------------------------------------
-  // CURRENT STATE
+  // RESULTS
   // ---------------------------------------------------------------------------
+
+  Widget _buildEmptyResults() {
+    return _card(
+      radius: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 64),
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: const BoxDecoration(
+              color: _lightMint,
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.insights_rounded, color: _mint, size: 32),
+          ),
+          const SizedBox(height: 22),
+          const Text(
+            'Your snapshot will appear here',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: _ink,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 8),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: const Text(
+              'Answer the three questions on the left, then select "See my wellbeing snapshot" to view your pressure, focus and recovery.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _muted, fontSize: 13, height: 1.5),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildResults() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildCurrentState(),
+        const SizedBox(height: 28),
+        _buildCoreMetrics(),
+        const SizedBox(height: 28),
+        _twoUp(_buildWellbeingAreas(), _buildBurnoutSection()),
+        const SizedBox(height: 28),
+        _twoUp(_buildMonitor(), _buildWhatChanged()),
+        const SizedBox(height: 28),
+        _buildAiInsight(),
+        const SizedBox(height: 28),
+        _buildRecommendedActions(),
+        const SizedBox(height: 28),
+        _buildExistingTools(),
+        const SizedBox(height: 28),
+        _buildHistorySection(),
+      ],
+    );
+  }
+
+  // --- Current state ---------------------------------------------------------
 
   Widget _buildCurrentState() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading(
-          eyebrow: 'YOUR CURRENT STATE',
-          title: 'What MindMate sees',
-        ),
+        _sectionHeading(title: 'What MindMate sees'),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: _white,
-            borderRadius: BorderRadius.circular(25),
-            border: Border.all(color: _border),
-          ),
+        _card(
+          radius: 26,
+          padding: const EdgeInsets.all(22),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  _stateCircle(
-                    value: _studentPulse.round().toString(),
-                    label: 'Pulse',
+                  SizedBox(
+                    width: 104,
+                    height: 104,
+                    child: CustomPaint(
+                      painter: _RingPainter(
+                        progress: _p(_studentPulse / 100),
+                        track: _lightMint,
+                        color: _mint,
+                        stroke: 10,
+                      ),
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              _studentPulse.round().toString(),
+                              style: const TextStyle(
+                                color: _ink,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                height: 1,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            const Text(
+                              'Pulse',
+                              style: TextStyle(
+                                color: _muted,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                  const SizedBox(width: 18),
+                  const SizedBox(width: 20),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1143,17 +1543,19 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                           _primarySignal,
                           style: const TextStyle(
                             color: _ink,
-                            fontSize: 17,
+                            fontSize: 18,
+                            height: 1.2,
                             fontWeight: FontWeight.w800,
+                            letterSpacing: -0.2,
                           ),
                         ),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 7),
                         Text(
                           _monitorDescription,
-                          style: TextStyle(
+                          style: const TextStyle(
                             color: _muted,
-                            fontSize: 12,
-                            height: 1.45,
+                            fontSize: 12.5,
+                            height: 1.5,
                           ),
                         ),
                       ],
@@ -1161,19 +1563,24 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (_hasAcademicPressure)
-                    _miniMintTag('Academic pressure'),
-                  if (_hasHighStress) _miniMintTag('Stress'),
-                  if (_hasLowRecovery) _miniMintTag('Recovery'),
-                  if (_hasFocusIssue) _miniMintTag('Focus'),
-                  if (_hasOverthinking) _miniMintTag('Overthinking'),
-                ],
-              ),
+              if (_hasAcademicPressure ||
+                  _hasHighStress ||
+                  _hasLowRecovery ||
+                  _hasFocusIssue ||
+                  _hasOverthinking) ...[
+                const SizedBox(height: 18),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (_hasAcademicPressure) _miniMintTag('Academic pressure'),
+                    if (_hasHighStress) _miniMintTag('Stress'),
+                    if (_hasLowRecovery) _miniMintTag('Recovery'),
+                    if (_hasFocusIssue) _miniMintTag('Focus'),
+                    if (_hasOverthinking) _miniMintTag('Overthinking'),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
@@ -1181,51 +1588,9 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     );
   }
 
-  Widget _stateCircle({
-    required String value,
-    required String label,
-  }) {
-    return Container(
-      width: 82,
-      height: 82,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: _lightMint,
-        border: Border.all(
-          color: _mint.withOpacity(0.35),
-          width: 7,
-        ),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            value,
-            style: const TextStyle(
-              color: _ink,
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          Text(
-            label,
-            style: const TextStyle(
-              color: _muted,
-              fontSize: 9,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _miniMintTag(String text) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 10,
-        vertical: 6,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
       decoration: BoxDecoration(
         color: _lightMint,
         borderRadius: BorderRadius.circular(100),
@@ -1234,77 +1599,82 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
         text,
         style: const TextStyle(
           color: _mint,
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: FontWeight.w700,
         ),
       ),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // CORE METRICS
-  // ---------------------------------------------------------------------------
+  // --- Core metrics ----------------------------------------------------------
 
   Widget _buildCoreMetrics() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading(
-          eyebrow: 'MINDMATE INTELLIGENCE',
-          title: 'Your wellbeing signals',
-        ),
+        _sectionHeading(title: 'Your wellbeing signals'),
         const SizedBox(height: 14),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          childAspectRatio: 1.42,
-          children: [
-            _metricCard(
-              title: 'Student Pulse',
-              value: '${_studentPulse.round()}',
-              suffix: '/100',
-              icon: Icons.favorite_rounded,
-              progress: _studentPulse / 100,
-            ),
-            _metricCard(
-              title: 'Pressure Index',
-              value: '${_pressureIndex.round()}',
-              suffix: '/100',
-              icon: Icons.speed_rounded,
-              progress: _pressureIndex / 100,
-            ),
-            _metricCard(
-              title: 'Focus Readiness',
-              value: '${_focusReadiness.round()}',
-              suffix: '/100',
-              icon: Icons.center_focus_strong_rounded,
-              progress: _focusReadiness / 100,
-            ),
-            _metricCard(
-              title: 'Recovery Index',
-              value: '${_recoveryIndex.round()}',
-              suffix: '/100',
-              icon: Icons.battery_charging_full_rounded,
-              progress: _recoveryIndex / 100,
-            ),
-            _metricCard(
-              title: 'Overload Index',
-              value: '${_overloadIndex.round()}',
-              suffix: '/100',
-              icon: Icons.stacked_bar_chart_rounded,
-              progress: _overloadIndex / 100,
-            ),
-            _metricCard(
-              title: 'Burnout Signal',
-              value: _burnout.toStringAsFixed(1),
-              suffix: '/10',
-              icon: Icons.local_fire_department_outlined,
-              progress: _burnout / 10,
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, c) {
+            final cols = c.maxWidth >= 520 ? 3 : 2;
+            return GridView(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: cols,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+                mainAxisExtent: 124,
+              ),
+              children: [
+                _metricCard(
+                  title: 'Student Pulse',
+                  value: '${_studentPulse.round()}',
+                  suffix: '/100',
+                  icon: Icons.favorite_rounded,
+                  progress: _studentPulse / 100,
+                ),
+                _metricCard(
+                  title: 'Pressure Index',
+                  value: '${_pressureIndex.round()}',
+                  suffix: '/100',
+                  icon: Icons.speed_rounded,
+                  progress: _pressureIndex / 100,
+                  highIsBad: true,
+                ),
+                _metricCard(
+                  title: 'Focus Readiness',
+                  value: '${_focusReadiness.round()}',
+                  suffix: '/100',
+                  icon: Icons.center_focus_strong_rounded,
+                  progress: _focusReadiness / 100,
+                ),
+                _metricCard(
+                  title: 'Recovery Index',
+                  value: '${_recoveryIndex.round()}',
+                  suffix: '/100',
+                  icon: Icons.battery_charging_full_rounded,
+                  progress: _recoveryIndex / 100,
+                ),
+                _metricCard(
+                  title: 'Overload Index',
+                  value: '${_overloadIndex.round()}',
+                  suffix: '/100',
+                  icon: Icons.stacked_bar_chart_rounded,
+                  progress: _overloadIndex / 100,
+                  highIsBad: true,
+                ),
+                _metricCard(
+                  title: 'Burnout Signal',
+                  value: _burnout.toStringAsFixed(1),
+                  suffix: '/10',
+                  icon: Icons.local_fire_department_outlined,
+                  progress: _burnout / 10,
+                  highIsBad: true,
+                ),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -1316,13 +1686,16 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     required String suffix,
     required IconData icon,
     required double progress,
+    bool highIsBad = false,
   }) {
+    final warn = highIsBad && progress >= 0.65;
+
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
         color: _white,
         borderRadius: BorderRadius.circular(21),
-        border: Border.all(color: _border),
+        border: Border.all(color: warn ? _warning.withOpacity(0.35) : _border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1333,22 +1706,24 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                 width: 32,
                 height: 32,
                 decoration: BoxDecoration(
-                  color: _lightMint,
+                  color: warn ? _warningBg : _lightMint,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  icon,
-                  color: _mint,
-                  size: 17,
-                ),
+                child: Icon(icon, color: warn ? _warning : _mint, size: 17),
               ),
-              const Spacer(),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: _muted,
-                  fontSize: 9.5,
-                  fontWeight: FontWeight.w700,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.right,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: _muted,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
                 ),
               ),
             ],
@@ -1361,18 +1736,19 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                 value,
                 style: const TextStyle(
                   color: _ink,
-                  fontSize: 23,
+                  fontSize: 24,
+                  height: 1,
                   fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(width: 3),
               Padding(
-                padding: const EdgeInsets.only(bottom: 3),
+                padding: const EdgeInsets.only(bottom: 2),
                 child: Text(
                   suffix,
                   style: const TextStyle(
                     color: _softText,
-                    fontSize: 9,
+                    fontSize: 10,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -1383,252 +1759,11 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
           ClipRRect(
             borderRadius: BorderRadius.circular(100),
             child: LinearProgressIndicator(
-              value: progress.clamp(0, 1),
+              value: _p(progress),
               minHeight: 5,
-              backgroundColor: _lightMint,
-              valueColor: const AlwaysStoppedAnimation<Color>(_mint),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-  Future<void> _saveWellbeingSnapshot() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-
-      final savedEmail = prefs.getString('logged_in_email');
-
-      if (savedEmail == null || savedEmail.trim().isEmpty) {
-        debugPrint(
-          'Student wellbeing save failed: logged-in email not found.',
-        );
-
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unable to identify your account.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-
-        return;
-      }
-
-      final email = savedEmail.trim().toLowerCase();
-
-      final response = await http.post(
-        Uri.parse(ApiConfig.studentWellbeingUrl),
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({
-          'email': email,
-
-          // User selections
-          'dealingWith': _struggles.toList(),
-          'effects': _effects.toList(),
-          'pressureSources': _pressureSources.toList(),
-
-          // Actual text entered by the student
-          'somethingElse':
-          _somethingElseController.text.trim(),
-
-          // Core metrics
-          'studentPulse': _studentPulse,
-          'pressureIndex': _pressureIndex,
-          'focusReadiness': _focusReadiness,
-          'recoveryIndex': _recoveryIndex,
-          'overloadIndex': _overloadIndex,
-
-          // Wellbeing indicators
-          'stress': _stress,
-          'examPressure': _examPressure,
-          'burnout': _burnout,
-          'sleep': _sleep,
-          'energy': _energy,
-          'workload': _workload,
-          'socialConnection': _socialConnection,
-          'motivation': _motivation,
-
-          // Wellbeing areas
-          'academicHealth': _academicHealth,
-          'mentalHealth': _mentalHealth,
-          'lifestyleHealth': _lifestyleHealth,
-
-          // Current interpretation
-          'monitorStatus': _monitorTitle,
-          'primarySignal': _primarySignal,
-          'aiInsight': _aiInsight,
-        }),
-      );
-
-      debugPrint(
-        'Student wellbeing response: '
-            '${response.statusCode}',
-      );
-
-      debugPrint(
-        'Student wellbeing response body: '
-            '${response.body}',
-      );
-
-      if (!mounted) return;
-
-      if (response.statusCode == 201) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Your wellbeing snapshot has been saved.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Unable to save your wellbeing snapshot.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    } catch (error) {
-      debugPrint(
-        'Student wellbeing connection error: $error',
-      );
-
-      if (!mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Could not connect to the MindMate server.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
-  }
-  // ---------------------------------------------------------------------------
-  // PRESSURE / RECOVERY
-  // ---------------------------------------------------------------------------
-
-  Widget _buildPressureRecovery() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionHeading(
-          eyebrow: 'PRESSURE & RECOVERY',
-          title: 'How your system is balancing',
-        ),
-        const SizedBox(height: 14),
-        _largeAnalyticsCard(
-          title: 'Pressure load',
-          value: '${_pressureIndex.round()}',
-          description:
-          'A combined view of workload, pressure sources and reported stress.',
-          icon: Icons.trending_up_rounded,
-          progress: _pressureIndex / 100,
-        ),
-        const SizedBox(height: 12),
-        _largeAnalyticsCard(
-          title: 'Recovery capacity',
-          value: '${_recoveryIndex.round()}',
-          description:
-          'Reflects energy, sleep, emotional recovery and motivation signals.',
-          icon: Icons.spa_rounded,
-          progress: _recoveryIndex / 100,
-        ),
-        const SizedBox(height: 12),
-        _largeAnalyticsCard(
-          title: 'Focus readiness',
-          value: '${_focusReadiness.round()}',
-          description:
-          'Reflects how prepared you currently feel to concentrate and engage.',
-          icon: Icons.psychology_rounded,
-          progress: _focusReadiness / 100,
-        ),
-      ],
-    );
-  }
-
-  Widget _largeAnalyticsCard({
-    required String title,
-    required String value,
-    required String description,
-    required IconData icon,
-    required double progress,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: _white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _border),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: _lightMint,
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: Icon(
-                  icon,
-                  color: _mint,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  title,
-                  style: const TextStyle(
-                    color: _ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Text(
-                value,
-                style: const TextStyle(
-                  color: _ink,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 13),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              description,
-              style: const TextStyle(
-                color: _muted,
-                fontSize: 11.5,
-                height: 1.45,
-              ),
-            ),
-          ),
-          const SizedBox(height: 13),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(100),
-            child: LinearProgressIndicator(
-              value: progress.clamp(0, 1),
-              minHeight: 6,
-              backgroundColor: _lightMint,
-              valueColor: const AlwaysStoppedAnimation<Color>(_mint),
+              backgroundColor: warn ? _warningBg : _lightMint,
+              valueColor:
+              AlwaysStoppedAnimation<Color>(warn ? _warning : _mint),
             ),
           ),
         ],
@@ -1636,18 +1771,13 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // WELLBEING AREAS
-  // ---------------------------------------------------------------------------
+  // --- Wellbeing areas -------------------------------------------------------
 
   Widget _buildWellbeingAreas() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading(
-          eyebrow: 'WELLBEING AREAS',
-          title: 'The bigger picture',
-        ),
+        _sectionHeading(title: 'The bigger picture'),
         const SizedBox(height: 14),
         _areaCard(
           title: 'Academic',
@@ -1679,30 +1809,12 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     required IconData icon,
     required String description,
   }) {
-    final progress = (value / 10).clamp(0, 1);
-
-    return Container(
+    return _card(
+      radius: 20,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _border),
-      ),
       child: Row(
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: _lightMint,
-              borderRadius: BorderRadius.circular(13),
-            ),
-            child: Icon(
-              icon,
-              color: _mint,
-              size: 20,
-            ),
-          ),
+          _iconBox(icon, size: 42, iconSize: 20),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -1719,20 +1831,16 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                 const SizedBox(height: 3),
                 Text(
                   description,
-                  style: const TextStyle(
-                    color: _muted,
-                    fontSize: 10.5,
-                  ),
+                  style: const TextStyle(color: _muted, fontSize: 11),
                 ),
                 const SizedBox(height: 9),
                 ClipRRect(
                   borderRadius: BorderRadius.circular(100),
                   child: LinearProgressIndicator(
-                    value: progress.toDouble().clamp(0.0, 1.0),
+                    value: _p(value / 10),
                     minHeight: 5,
                     backgroundColor: _lightMint,
-                    valueColor:
-                    const AlwaysStoppedAnimation<Color>(_mint),
+                    valueColor: const AlwaysStoppedAnimation<Color>(_mint),
                   ),
                 ),
               ],
@@ -1752,9 +1860,7 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // BURNOUT
-  // ---------------------------------------------------------------------------
+  // --- Burnout ---------------------------------------------------------------
 
   Widget _buildBurnoutSection() {
     final burnoutHigh = _burnout >= 6.5;
@@ -1762,18 +1868,11 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading(
-          eyebrow: 'BURNOUT MONITOR',
-          title: 'Energy, motivation & recovery',
-        ),
+        _sectionHeading(title: 'Energy, motivation & recovery'),
         const SizedBox(height: 14),
-        Container(
+        _card(
+          radius: 24,
           padding: const EdgeInsets.all(19),
-          decoration: BoxDecoration(
-            color: _white,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: _border),
-          ),
           child: Column(
             children: [
               Row(
@@ -1782,9 +1881,7 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: burnoutHigh
-                          ? _warningBg
-                          : _lightMint,
+                      color: burnoutHigh ? _warningBg : _lightMint,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
@@ -1811,12 +1908,9 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                           ),
                         ),
                         const SizedBox(height: 3),
-                        Text(
-                          'This is a wellbeing signal, not a diagnosis.',
-                          style: const TextStyle(
-                            color: _muted,
-                            fontSize: 10.5,
-                          ),
+                        const Text(
+                          'A wellbeing signal, not a diagnosis.',
+                          style: TextStyle(color: _muted, fontSize: 11),
                         ),
                       ],
                     ),
@@ -1825,33 +1919,17 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                     _burnout.toStringAsFixed(1),
                     style: const TextStyle(
                       color: _ink,
-                      fontSize: 21,
+                      fontSize: 22,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 18),
-              _burnoutRow(
-                label: 'Energy',
-                value: _energy,
-                inverse: true,
-              ),
-              _burnoutRow(
-                label: 'Motivation',
-                value: _motivation,
-                inverse: true,
-              ),
-              _burnoutRow(
-                label: 'Mental exhaustion',
-                value: _stress,
-                inverse: false,
-              ),
-              _burnoutRow(
-                label: 'Recovery',
-                value: _sleep,
-                inverse: true,
-              ),
+              _burnoutRow(label: 'Energy', value: _energy),
+              _burnoutRow(label: 'Motivation', value: _motivation),
+              _burnoutRow(label: 'Mental exhaustion', value: _stress),
+              _burnoutRow(label: 'Recovery', value: _sleep, isLast: true),
             ],
           ),
         ),
@@ -1862,21 +1940,19 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
   Widget _burnoutRow({
     required String label,
     required double value,
-    required bool inverse,
+    bool isLast = false,
   }) {
-    final displayValue = inverse ? value : value;
-
     return Padding(
-      padding: const EdgeInsets.only(bottom: 13),
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 13),
       child: Row(
         children: [
           SizedBox(
-            width: 105,
+            width: 112,
             child: Text(
               label,
               style: const TextStyle(
                 color: _muted,
-                fontSize: 11,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -1885,23 +1961,22 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(100),
               child: LinearProgressIndicator(
-                value: (displayValue / 10).clamp(0, 1),
+                value: _p(value / 10),
                 minHeight: 6,
                 backgroundColor: _lightMint,
-                valueColor:
-                const AlwaysStoppedAnimation<Color>(_mint),
+                valueColor: const AlwaysStoppedAnimation<Color>(_mint),
               ),
             ),
           ),
           const SizedBox(width: 10),
           SizedBox(
-            width: 25,
+            width: 22,
             child: Text(
-              displayValue.toStringAsFixed(0),
+              value.toStringAsFixed(0),
               textAlign: TextAlign.right,
               style: const TextStyle(
                 color: _ink,
-                fontSize: 11,
+                fontSize: 11.5,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1911,114 +1986,91 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // MONITOR
-  // ---------------------------------------------------------------------------
+  // --- Monitor ---------------------------------------------------------------
 
   Widget _buildMonitor() {
     final high = _strainSignals >= 5;
-    final attention = _strainSignals >= 3;
+    final Color statusColor = high ? _warning : _mint;
 
-    final Color statusColor = high
-        ? _warning
-        : attention
-        ? _mint
-        : _mint;
-
-    final Color statusBackground =
-    high ? _warningBg : _lightMint;
-
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: statusBackground,
-        borderRadius: BorderRadius.circular(25),
-        border: Border.all(
-          color: high ? _warning.withOpacity(0.25) : _border,
-        ),
-      ),
-      child: Column(
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeading(title: 'MindMate Monitor'),
+        const SizedBox(height: 14),
+        _card(
+          radius: 25,
+          padding: const EdgeInsets.all(20),
+          color: high ? _warningBg : _lightMint,
+          borderColor: high ? _warning.withOpacity(0.25) : _border,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 45,
-                height: 45,
-                decoration: BoxDecoration(
-                  color: _white.withOpacity(0.8),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  high
-                      ? Icons.priority_high_rounded
-                      : Icons.monitor_heart_rounded,
-                  color: statusColor,
-                  size: 22,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'MindMate Monitor',
-                      style: TextStyle(
-                        color: _ink,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800,
-                      ),
+              Row(
+                children: [
+                  Container(
+                    width: 45,
+                    height: 45,
+                    decoration: BoxDecoration(
+                      color: _white.withOpacity(0.8),
+                      shape: BoxShape.circle,
                     ),
-                    const SizedBox(height: 3),
-                    Text(
+                    child: Icon(
+                      high
+                          ? Icons.priority_high_rounded
+                          : Icons.monitor_heart_rounded,
+                      color: statusColor,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
                       _monitorTitle,
                       style: TextStyle(
                         color: statusColor,
-                        fontSize: 12,
+                        fontSize: 17,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Text(
+                _monitorDescription,
+                style: const TextStyle(
+                  color: _muted,
+                  fontSize: 12.5,
+                  height: 1.5,
                 ),
               ),
+              if (high) ...[
+                const SizedBox(height: 13),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: _white.withOpacity(0.75),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Text(
+                    'Your responses suggest you may need some additional support right now. Consider talking with someone you trust or using MindMate support tools.',
+                    style: TextStyle(
+                      color: _muted,
+                      fontSize: 11.5,
+                      height: 1.45,
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
-          const SizedBox(height: 14),
-          Text(
-            _monitorDescription,
-            style: const TextStyle(
-              color: _muted,
-              fontSize: 12,
-              height: 1.5,
-            ),
-          ),
-          if (high) ...[
-            const SizedBox(height: 13),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _white.withOpacity(0.75),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Text(
-                'Your responses suggest you may need some additional support right now. Consider talking with someone you trust or using MindMate support tools.',
-                style: TextStyle(
-                  color: _muted,
-                  fontSize: 11,
-                  height: 1.45,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+        ),
+      ],
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // WHAT CHANGED
-  // ---------------------------------------------------------------------------
+  // --- What stands out -------------------------------------------------------
 
   Widget _buildWhatChanged() {
     final changes = <String>[];
@@ -2026,89 +2078,75 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     if (_hasHighStress) {
       changes.add('Stress signals are higher than your baseline snapshot.');
     }
-
     if (_hasLowRecovery) {
       changes.add('Recovery indicators are currently lower.');
     }
-
     if (_hasFocusIssue) {
       changes.add('Focus readiness may be affected by your current situation.');
     }
-
     if (_hasAcademicPressure) {
-      changes.add('Academic demands are contributing to your current pressure.');
+      changes
+          .add('Academic demands are contributing to your current pressure.');
     }
-
     if (changes.isEmpty) {
-      changes.add(
-        'No major strain signal was identified from this checkpoint.',
-      );
+      changes.add('No major strain signal was identified from this checkpoint.');
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading(
-          eyebrow: 'PATTERN',
-          title: 'What stands out',
-        ),
+        _sectionHeading(title: 'What stands out'),
         const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: _white,
-            borderRadius: BorderRadius.circular(23),
-            border: Border.all(color: _border),
-          ),
+        _card(
+          radius: 23,
           child: Column(
-            children: changes
-                .map(
-                  (text) => Padding(
-                padding: const EdgeInsets.only(bottom: 13),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      margin: const EdgeInsets.only(top: 3),
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: _mint,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        text,
-                        style: const TextStyle(
-                          color: _muted,
-                          fontSize: 12,
-                          height: 1.45,
+            children: [
+              for (int i = 0; i < changes.length; i++)
+                Padding(
+                  padding: EdgeInsets.only(
+                      bottom: i == changes.length - 1 ? 0 : 13),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.only(top: 5),
+                        width: 8,
+                        height: 8,
+                        decoration: const BoxDecoration(
+                          color: _mint,
+                          shape: BoxShape.circle,
                         ),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          changes[i],
+                          style: const TextStyle(
+                            color: _muted,
+                            fontSize: 12.5,
+                            height: 1.45,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            )
-                .toList(),
+            ],
           ),
         ),
       ],
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // AI INSIGHT
-  // ---------------------------------------------------------------------------
+  // --- AI insight ------------------------------------------------------------
 
   Widget _buildAiInsight() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         color: _navy,
-        borderRadius: BorderRadius.circular(25),
+        borderRadius: BorderRadius.circular(26),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2122,11 +2160,8 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                   color: _mint.withOpacity(0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: _mint,
-                  size: 19,
-                ),
+                child: const Icon(Icons.auto_awesome_rounded,
+                    color: _mint, size: 19),
               ),
               const SizedBox(width: 11),
               const Expanded(
@@ -2134,7 +2169,7 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                   'MindMate Insight',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 15,
+                    fontSize: 16,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -2145,17 +2180,17 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
           Text(
             _aiInsight,
             style: TextStyle(
-              color: Colors.white.withOpacity(0.78),
-              fontSize: 12.5,
-              height: 1.55,
+              color: Colors.white.withOpacity(0.82),
+              fontSize: 13,
+              height: 1.6,
             ),
           ),
           const SizedBox(height: 16),
           Text(
             'Your wellbeing can change from day to day. Check in again whenever your situation changes.',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.5),
-              fontSize: 10.5,
+              color: Colors.white.withOpacity(0.55),
+              fontSize: 11,
               height: 1.45,
             ),
           ),
@@ -2164,99 +2199,84 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // RECOMMENDED ACTIONS
-  // ---------------------------------------------------------------------------
+  // --- Recommended actions ---------------------------------------------------
 
   Widget _buildRecommendedActions() {
     final actions = <_ActionItem>[];
 
     if (_hasLowRecovery) {
-      actions.add(
-        const _ActionItem(
-          title: 'Wind down & recover',
-          subtitle: 'Create space for better sleep and recovery.',
-          icon: Icons.bedtime_rounded,
-          type: _ActionType.sleep,
-        ),
-      );
+      actions.add(const _ActionItem(
+        title: 'Wind down & recover',
+        subtitle: 'Create space for better sleep and recovery.',
+        icon: Icons.bedtime_rounded,
+        type: _ActionType.sleep,
+      ));
     }
-
     if (_hasHighStress) {
-      actions.add(
-        const _ActionItem(
-          title: 'Release some stress',
-          subtitle: 'Try a short guided stress reset.',
-          icon: Icons.spa_rounded,
-          type: _ActionType.stress,
-        ),
-      );
+      actions.add(const _ActionItem(
+        title: 'Release some stress',
+        subtitle: 'Try a short guided stress reset.',
+        icon: Icons.spa_rounded,
+        type: _ActionType.stress,
+      ));
     }
-
     if (_hasFocusIssue) {
-      actions.add(
-        const _ActionItem(
-          title: 'Reset your focus',
-          subtitle: 'Take a short break and restart intentionally.',
-          icon: Icons.center_focus_strong_rounded,
-          type: _ActionType.focus,
-        ),
-      );
+      actions.add(const _ActionItem(
+        title: 'Reset your focus',
+        subtitle: 'Take a short break and restart intentionally.',
+        icon: Icons.center_focus_strong_rounded,
+        type: _ActionType.focus,
+      ));
     }
-
     if (_hasOverthinking) {
-      actions.add(
-        const _ActionItem(
-          title: 'Quiet the mental loop',
-          subtitle: 'Use a guided thought reset.',
-          icon: Icons.psychology_alt_rounded,
-          type: _ActionType.thought,
-        ),
-      );
+      actions.add(const _ActionItem(
+        title: 'Quiet the mental loop',
+        subtitle: 'Use a guided thought reset.',
+        icon: Icons.psychology_alt_rounded,
+        type: _ActionType.thought,
+      ));
     }
-
     if (_struggles.contains('exams')) {
-      actions.add(
-        const _ActionItem(
-          title: 'Exam pressure reset',
-          subtitle: 'Work through exam-related pressure.',
-          icon: Icons.fact_check_rounded,
-          type: _ActionType.exam,
-        ),
-      );
+      actions.add(const _ActionItem(
+        title: 'Exam pressure reset',
+        subtitle: 'Work through exam-related pressure.',
+        icon: Icons.fact_check_rounded,
+        type: _ActionType.exam,
+      ));
+    }
+    if (actions.isEmpty) {
+      actions.add(const _ActionItem(
+        title: 'Take a calm moment',
+        subtitle: 'Use a short grounding exercise.',
+        icon: Icons.self_improvement_rounded,
+        type: _ActionType.calm,
+      ));
     }
 
-    if (actions.isEmpty) {
-      actions.add(
-        const _ActionItem(
-          title: 'Take a calm moment',
-          subtitle: 'Use a short grounding exercise.',
-          icon: Icons.self_improvement_rounded,
-          type: _ActionType.calm,
-        ),
-      );
-    }
+    final shown = actions.take(3).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionHeading(
-          eyebrow: 'NEXT STEP',
-          title: 'What could help right now?',
-        ),
+        _sectionHeading(title: 'What could help right now?'),
         const SizedBox(height: 14),
-        ...actions.take(3).map(
+        ...shown.map(
               (action) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
             child: _buildActionCard(action),
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 4),
         SizedBox(
           width: double.infinity,
           height: 50,
-          child: ElevatedButton(
+          child: ElevatedButton.icon(
             onPressed: () => _openScreen(const AiChatScreen()),
+            icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+            label: const Text(
+              'Talk to MindMate',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5),
+            ),
             style: ElevatedButton.styleFrom(
               backgroundColor: _navy,
               foregroundColor: Colors.white,
@@ -2265,20 +2285,6 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                 borderRadius: BorderRadius.circular(16),
               ),
             ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                SizedBox(width: 8),
-                Text(
-                  'Talk to MindMate',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
           ),
         ),
       ],
@@ -2286,30 +2292,14 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
   }
 
   Widget _buildActionCard(_ActionItem action) {
-    return GestureDetector(
+    return _clickable(
       onTap: () => _handleAction(action.type),
-      child: Container(
+      child: _card(
+        radius: 20,
         padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: _white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _border),
-        ),
         child: Row(
           children: [
-            Container(
-              width: 43,
-              height: 43,
-              decoration: BoxDecoration(
-                color: _lightMint,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(
-                action.icon,
-                color: _mint,
-                size: 20,
-              ),
-            ),
+            _iconBox(action.icon, size: 44, iconSize: 20),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -2319,7 +2309,7 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                     action.title,
                     style: const TextStyle(
                       color: _ink,
-                      fontSize: 13,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -2328,18 +2318,15 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
                     action.subtitle,
                     style: const TextStyle(
                       color: _muted,
-                      fontSize: 10.5,
+                      fontSize: 11.5,
                       height: 1.35,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(
-              Icons.arrow_forward_ios_rounded,
-              color: _mint,
-              size: 14,
-            ),
+            const Icon(Icons.arrow_forward_ios_rounded,
+                color: _mint, size: 14),
           ],
         ),
       ),
@@ -2369,6 +2356,284 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     }
   }
 
+  // --- Toolkit ---------------------------------------------------------------
+
+  Widget _buildExistingTools() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeading(title: 'Explore more'),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            _toolButton('Mood check', Icons.mood_rounded,
+                    () => _openScreen(const MoodScreen())),
+            _toolButton('Emotions', Icons.emoji_emotions_outlined,
+                    () => _openScreen(const EmotionScreen())),
+            _toolButton('Assessments', Icons.assignment_outlined,
+                    () => _openScreen(const AssessmentsScreen())),
+            _toolButton('Focus reset', Icons.center_focus_strong_rounded,
+                    () => _openScreen(const FocusResetScreen())),
+            _toolButton('Calm', Icons.self_improvement_rounded,
+                    () => _openScreen(const CalmGroundingScreen())),
+            _toolButton('Talk', Icons.chat_bubble_outline_rounded,
+                    () => _openScreen(const AiChatScreen())),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _toolButton(String title, IconData icon, VoidCallback onTap) {
+    return _clickable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: _white,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: _border),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, color: _mint, size: 17),
+            const SizedBox(width: 7),
+            Text(
+              title,
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- History ---------------------------------------------------------------
+
+  Widget _buildHistorySection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionHeading(title: 'Keep understanding yourself'),
+        const SizedBox(height: 14),
+        _twoUp(
+          _historyCard(
+            icon: Icons.show_chart_rounded,
+            title: 'View progress',
+            subtitle: 'See your longer-term wellbeing patterns and changes.',
+            onTap: () => _openScreen(const ProgressScreen()),
+          ),
+          _historyCard(
+            icon: Icons.calendar_month_rounded,
+            title: 'Weekly wellbeing',
+            subtitle:
+            'Review your weekly check-ins, mood and recovery patterns.',
+            onTap: () => _openScreen(const WeeklyWellbeingScreen()),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _historyCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return _clickable(
+      onTap: onTap,
+      child: _card(
+        radius: 20,
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          children: [
+            _iconBox(icon, size: 44, iconSize: 20),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                      color: _muted,
+                      fontSize: 11.5,
+                      height: 1.4,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward_ios_rounded,
+                color: _mint, size: 14),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // --- Section heading -------------------------------------------------------
+
+  Widget _sectionHeading({required String title}) {
+    return Text(
+      title,
+      style: const TextStyle(
+        color: _ink,
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+        letterSpacing: -0.35,
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // ALERTS (one consistent style for every message on this screen)
+  // ---------------------------------------------------------------------------
+
+  void _toast(String message, {bool isError = false}) {
+    if (!mounted) return;
+
+    final color = isError ? _alertError : _alertSuccess;
+    final isWide = MediaQuery.of(context).size.width > 600;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                isError
+                    ? Icons.error_outline_rounded
+                    : Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: color,
+          behavior: SnackBarBehavior.floating,
+          elevation: 4,
+          // Keeps the alert from stretching across wide web screens.
+          // (SnackBar does not allow width and margin together.)
+          width: isWide ? 420 : null,
+          margin: isWide ? null : const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: color, width: 1),
+          ),
+        ),
+      );
+  }
+
+
+  // ---------------------------------------------------------------------------
+  // BACKEND: SAVE
+  // ---------------------------------------------------------------------------
+
+  Future<void> _saveWellbeingSnapshot() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      final savedEmail = prefs.getString('logged_in_email');
+
+      if (savedEmail == null || savedEmail.trim().isEmpty) {
+        debugPrint('Student wellbeing save failed: logged-in email not found.');
+        _toast('Unable to identify your account.', isError: true);
+        return;
+      }
+
+      final email = savedEmail.trim().toLowerCase();
+
+      final response = await http.post(
+        Uri.parse(ApiConfig.studentWellbeingUrl),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'email': email,
+
+          // User selections
+          'dealingWith': _struggles.toList(),
+          'effects': _effects.toList(),
+          'pressureSources': _pressureSources.toList(),
+
+          // Actual text entered by the student
+          'somethingElse': _somethingElseController.text.trim(),
+
+          // Core metrics
+          'studentPulse': _studentPulse,
+          'pressureIndex': _pressureIndex,
+          'focusReadiness': _focusReadiness,
+          'recoveryIndex': _recoveryIndex,
+          'overloadIndex': _overloadIndex,
+
+          // Wellbeing indicators
+          'stress': _stress,
+          'examPressure': _examPressure,
+          'burnout': _burnout,
+          'sleep': _sleep,
+          'energy': _energy,
+          'workload': _workload,
+          'socialConnection': _socialConnection,
+          'motivation': _motivation,
+
+          // Wellbeing areas
+          'academicHealth': _academicHealth,
+          'mentalHealth': _mentalHealth,
+          'lifestyleHealth': _lifestyleHealth,
+
+          // Current interpretation
+          'monitorStatus': _monitorTitle,
+          'primarySignal': _primarySignal,
+          'aiInsight': _aiInsight,
+        }),
+      );
+
+      debugPrint('Student wellbeing response: ${response.statusCode}');
+      debugPrint('Student wellbeing response body: ${response.body}');
+
+      if (response.statusCode == 201) {
+        _toast('Your wellbeing snapshot has been saved.');           // mint (success)
+      } else {
+        _toast('Unable to save your wellbeing snapshot.', isError: true);
+      }
+    } catch (error) {
+      debugPrint('Student wellbeing connection error: $error');
+      _toast('Could not connect to the MindMate server.', isError: true);
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // BACKEND: LOAD LATEST
+  // ---------------------------------------------------------------------------
+
   Future<void> _loadLatestWellbeing() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -2388,15 +2653,8 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
         ),
       );
 
-      debugPrint(
-        'Latest student wellbeing response: '
-            '${response.statusCode}',
-      );
-
-      debugPrint(
-        'Latest student wellbeing body: '
-            '${response.body}',
-      );
+      debugPrint('Latest student wellbeing response: ${response.statusCode}');
+      debugPrint('Latest student wellbeing body: ${response.body}');
 
       if (!mounted) return;
 
@@ -2406,320 +2664,61 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
 
         if (wellbeing == null) return;
 
+        void fill(Set<String> target, dynamic raw) {
+          if (raw is List) {
+            target
+              ..clear()
+              ..addAll(raw.map((e) => e.toString()));
+          }
+        }
+
         setState(() {
+          // Restore the saved selections so the tags, insight and
+          // recommendations match the saved numbers.
+          fill(_struggles, wellbeing['dealingWith']);
+          fill(_effects, wellbeing['effects']);
+          fill(_pressureSources, wellbeing['pressureSources']);
+
+          final somethingElse = wellbeing['somethingElse'];
+          if (somethingElse is String) {
+            _somethingElseController.text = somethingElse;
+          }
+
           _studentPulse =
               (wellbeing['studentPulse'] ?? _studentPulse).toDouble();
-
           _pressureIndex =
               (wellbeing['pressureIndex'] ?? _pressureIndex).toDouble();
-
           _focusReadiness =
               (wellbeing['focusReadiness'] ?? _focusReadiness).toDouble();
-
           _recoveryIndex =
               (wellbeing['recoveryIndex'] ?? _recoveryIndex).toDouble();
-
           _overloadIndex =
               (wellbeing['overloadIndex'] ?? _overloadIndex).toDouble();
 
           _academicHealth =
               (wellbeing['academicHealth'] ?? _academicHealth).toDouble();
-
           _mentalHealth =
               (wellbeing['mentalHealth'] ?? _mentalHealth).toDouble();
-
           _lifestyleHealth =
               (wellbeing['lifestyleHealth'] ?? _lifestyleHealth).toDouble();
 
-          _stress =
-              (wellbeing['stress'] ?? _stress).toDouble();
-
+          _stress = (wellbeing['stress'] ?? _stress).toDouble();
           _examPressure =
               (wellbeing['examPressure'] ?? _examPressure).toDouble();
-
-          _burnout =
-              (wellbeing['burnout'] ?? _burnout).toDouble();
-
-          _sleep =
-              (wellbeing['sleep'] ?? _sleep).toDouble();
-
-          _energy =
-              (wellbeing['energy'] ?? _energy).toDouble();
-
-          _workload =
-              (wellbeing['workload'] ?? _workload).toDouble();
-
+          _burnout = (wellbeing['burnout'] ?? _burnout).toDouble();
+          _sleep = (wellbeing['sleep'] ?? _sleep).toDouble();
+          _energy = (wellbeing['energy'] ?? _energy).toDouble();
+          _workload = (wellbeing['workload'] ?? _workload).toDouble();
           _socialConnection =
               (wellbeing['socialConnection'] ?? _socialConnection).toDouble();
-
-          _motivation =
-              (wellbeing['motivation'] ?? _motivation).toDouble();
+          _motivation = (wellbeing['motivation'] ?? _motivation).toDouble();
 
           _showResults = true;
         });
       }
     } catch (error) {
-      debugPrint(
-        'Load latest student wellbeing error: $error',
-      );
+      debugPrint('Load latest student wellbeing error: $error');
     }
-  }
-
-  // ---------------------------------------------------------------------------
-  // EXISTING TOOLS
-  // ---------------------------------------------------------------------------
-
-  Widget _buildExistingTools() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionHeading(
-          eyebrow: 'YOUR MINDMATE TOOLKIT',
-          title: 'Explore more',
-        ),
-        const SizedBox(height: 14),
-        Wrap(
-          spacing: 9,
-          runSpacing: 9,
-          children: [
-            _toolButton(
-              'Mood check',
-              Icons.mood_rounded,
-                  () => _openScreen(const MoodScreen()),
-            ),
-            _toolButton(
-              'Emotions',
-              Icons.emoji_emotions_outlined,
-                  () => _openScreen(const EmotionScreen()),
-            ),
-            _toolButton(
-              'Assessments',
-              Icons.assignment_outlined,
-                  () => _openScreen(const AssessmentsScreen()),
-            ),
-            _toolButton(
-              'Focus reset',
-              Icons.center_focus_strong_rounded,
-                  () => _openScreen(const FocusResetScreen()),
-            ),
-            _toolButton(
-              'Calm',
-              Icons.self_improvement_rounded,
-                  () => _openScreen(const CalmGroundingScreen()),
-            ),
-            _toolButton(
-              'Talk',
-              Icons.chat_bubble_outline_rounded,
-                  () => _openScreen(const AiChatScreen()),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _toolButton(
-      String title,
-      IconData icon,
-      VoidCallback onTap,
-      ) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 13,
-          vertical: 11,
-        ),
-        decoration: BoxDecoration(
-          color: _white,
-          borderRadius: BorderRadius.circular(15),
-          border: Border.all(color: _border),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              color: _mint,
-              size: 17,
-            ),
-            const SizedBox(width: 7),
-            Text(
-              title,
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // HISTORY
-  // ---------------------------------------------------------------------------
-
-  Widget _buildHistorySection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionHeading(
-          eyebrow: 'YOUR PATTERNS',
-          title: 'Keep understanding yourself',
-        ),
-        const SizedBox(height: 14),
-        _historyCard(
-          icon: Icons.show_chart_rounded,
-          title: 'View Progress',
-          subtitle:
-          'See your longer-term wellbeing patterns and changes.',
-          onTap: () => _openScreen(const ProgressScreen()),
-        ),
-        const SizedBox(height: 10),
-        _historyCard(
-          icon: Icons.calendar_month_rounded,
-          title: 'Weekly Wellbeing',
-          subtitle:
-          'Review your weekly check-ins, mood and recovery patterns.',
-          onTap: () => _openScreen(const WeeklyWellbeingScreen()),
-        ),
-        const SizedBox(height: 18),
-        GestureDetector(
-          onTap: _resetCheckpoint,
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(
-              color: _lightMint,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _border),
-            ),
-            child: const Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  Icons.edit_rounded,
-                  color: _mint,
-                  size: 17,
-                ),
-                SizedBox(width: 7),
-                Text(
-                  'Update my situation',
-                  style: TextStyle(
-                    color: _mint,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _historyCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: _white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: _border),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 43,
-              height: 43,
-              decoration: BoxDecoration(
-                color: _lightMint,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(
-                icon,
-                color: _mint,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: _ink,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: _muted,
-                      fontSize: 10.5,
-                      height: 1.4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(
-              Icons.arrow_forward_ios_rounded,
-              color: _mint,
-              size: 14,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // SECTION HEADING
-  // ---------------------------------------------------------------------------
-
-  Widget _sectionHeading({
-    required String eyebrow,
-    required String title,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          eyebrow,
-          style: const TextStyle(
-            color: _mint,
-            fontSize: 9.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.25,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          title,
-          style: const TextStyle(
-            color: _ink,
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.35,
-          ),
-        ),
-      ],
-    );
   }
 
   @override
@@ -2727,6 +2726,54 @@ class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
     _somethingElseController.dispose();
     super.dispose();
   }
+}
+
+// =============================================================================
+// RING PAINTER
+// =============================================================================
+
+class _RingPainter extends CustomPainter {
+  final double progress;
+  final Color track;
+  final Color color;
+  final double stroke;
+
+  _RingPainter({
+    required this.progress,
+    required this.track,
+    required this.color,
+    required this.stroke,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (math.min(size.width, size.height) - stroke) / 2;
+
+    final trackPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..color = track;
+
+    final arcPaint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = stroke
+      ..strokeCap = StrokeCap.round
+      ..color = color;
+
+    canvas.drawCircle(center, radius, trackPaint);
+    canvas.drawArc(
+      Rect.fromCircle(center: center, radius: radius),
+      -math.pi / 2,
+      2 * math.pi * progress,
+      false,
+      arcPaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RingPainter old) =>
+      old.progress != progress || old.color != color || old.track != track;
 }
 
 // =============================================================================
