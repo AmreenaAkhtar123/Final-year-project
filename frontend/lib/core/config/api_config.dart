@@ -57,5 +57,13 @@ class ApiConfig {
 
   static String get resetPasswordUrl =>
       '$baseUrl/api/auth/reset-password';
+
+  // Facial Emotion History
+  static String get facialEmotionHistoryUrl =>
+      '$baseUrl/api/emotion/facial-history';
+
+  static String get deleteFacialEmotionHistoryUrl =>
+      '$baseUrl/api/emotion/facial-history';
+
 }
 

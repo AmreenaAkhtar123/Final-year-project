@@ -1,7 +1,6 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
@@ -60,7 +59,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   int _checkIns = 0;
   bool _isLoadingWellbeing = true;
 
-  File? _profileImage;
+  Uint8List? _profileImage;
   bool _isLoadingProfileImage = true;
 
   String _fullName = '';
@@ -152,7 +151,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ============================================================
 
   Future<void> _loadProfileImage() async {
-    final image = await ProfileImageService.getProfileImage();
+    final Uint8List? image =
+    await ProfileImageService.getProfileImage();
 
     if (!mounted) return;
 
@@ -160,11 +160,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _profileImage = image;
       _isLoadingProfileImage = false;
     });
-
-    // Keep the shared notifier in sync with the saved image.
-    if (ProfileImageService.profileImageNotifier.value?.path != image?.path) {
-      ProfileImageService.profileImageNotifier.value = image;
-    }
   }
 
   void _onProfileImageChanged() {
@@ -763,10 +758,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ),
       );
-    } else if (_profileImage != null && !kIsWeb) {
-      // Image.file is not supported on web, so the icon is shown there.
+    } else if (_profileImage != null) {
       child = ClipOval(
-        child: Image.file(
+        child: Image.memory(
           _profileImage!,
           width: size,
           height: size,

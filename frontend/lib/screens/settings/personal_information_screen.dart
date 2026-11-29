@@ -1,12 +1,10 @@
 import 'dart:convert';
-import 'dart:io';
-
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/constants/app_colors.dart';
@@ -29,7 +27,7 @@ class _PersonalInformationScreenState
   // ===========================================================================
   final ImagePicker _imagePicker = ImagePicker();
 
-  File? _profileImage;
+  Uint8List? _profileImage;
 
   bool _isLoadingProfileImage = true;
   bool _isSavingProfileImage = false;
@@ -355,7 +353,7 @@ class _PersonalInformationScreenState
   }
 
   Future<void> _loadSavedProfileImage() async {
-    final File? savedImage =
+    final Uint8List? savedImage =
     await ProfileImageService.getProfileImage();
 
     if (!mounted) return;
@@ -446,8 +444,6 @@ class _PersonalInformationScreenState
 
 
   Future<void> _pickProfileImage(ImageSource source) async {
-    File? convertedFile;
-
     try {
       final XFile? pickedFile = await _imagePicker.pickImage(
         source: source,
@@ -463,7 +459,7 @@ class _PersonalInformationScreenState
         _isSavingProfileImage = true;
       });
 
-      // Decode the selected image.
+      // Read the selected image as bytes.
       final imageBytes = await pickedFile.readAsBytes();
       final decodedImage = img.decodeImage(imageBytes);
 
@@ -473,27 +469,15 @@ class _PersonalInformationScreenState
 
       // Correct image orientation and encode it as JPEG.
       final normalizedImage = img.bakeOrientation(decodedImage);
-      final jpegBytes = img.encodeJpg(
-        normalizedImage,
-        quality: 85,
+      final Uint8List jpegBytes = Uint8List.fromList(
+        img.encodeJpg(
+          normalizedImage,
+          quality: 85,
+        ),
       );
 
-      // Save the converted image as a temporary JPG file.
-      final tempDirectory = await getTemporaryDirectory();
-
-      convertedFile = File(
-        '${tempDirectory.path}/mindmate_profile_${DateTime.now().millisecondsSinceEpoch}.jpg',
-      );
-
-      await convertedFile.writeAsBytes(
-        jpegBytes,
-        flush: true,
-      );
-
-      // Upload the converted JPEG.
-      await ProfileImageService.uploadProfileImage(
-        convertedFile,
-      );
+      // Upload the converted JPEG bytes directly.
+      await ProfileImageService.uploadProfileImage(jpegBytes);
 
       if (!mounted) return;
 
@@ -515,13 +499,8 @@ class _PersonalInformationScreenState
       _showPhotoError(
         'We could not upload your photo. Please check your connection and try again.',
       );
-    } finally {
-      if (convertedFile != null && await convertedFile.exists()) {
-        await convertedFile.delete();
-      }
     }
   }
-
 
   Future<void> _removeProfileImage() async {
     try {
@@ -1130,11 +1109,9 @@ class _PersonalInformationScreenState
                 ),
               )
                   : _profileImage != null
-                  ? Image.file(
+                  ? Image.memory(
                 _profileImage!,
-                key: ValueKey(
-                  '${_profileImage!.path}_${_profileImage!.lastModifiedSync().millisecondsSinceEpoch}',
-                ),
+                key: ValueKey(_profileImage!.lengthInBytes),
                 fit: BoxFit.cover,
                 width: size,
                 height: size,

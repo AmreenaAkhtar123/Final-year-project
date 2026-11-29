@@ -1,6 +1,4 @@
-import 'dart:io';
-
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../core/constants/app_colors.dart';
@@ -717,7 +715,7 @@ class _HomeFeed extends StatefulWidget {
 }
 
 class _HomeFeedState extends State<_HomeFeed> {
-  File? _profileImage;
+  Uint8List? _profileImage;
 
   CheckIn? _latestCheckIn;
   List<CheckIn> _checkIns = [];
@@ -1094,8 +1092,7 @@ class _HomeFeedState extends State<_HomeFeed> {
   }
 
   Widget _profileButton({required VoidCallback onTap}) {
-    // Image.file is not supported on Flutter web, so fall back to the icon.
-    final showImage = _profileImage != null && !kIsWeb;
+    final showImage = _profileImage != null;
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,
@@ -1118,11 +1115,18 @@ class _HomeFeedState extends State<_HomeFeed> {
           ),
           child: showImage
               ? ClipOval(
-            child: Image.file(
+            child: Image.memory(
               _profileImage!,
               width: 46,
               height: 46,
               fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return const Icon(
+                  Icons.person_outline_rounded,
+                  color: AppColors.navy,
+                  size: 23,
+                );
+              },
             ),
           )
               : const Icon(

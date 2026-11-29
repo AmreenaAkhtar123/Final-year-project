@@ -184,13 +184,9 @@ class _LoginScreenState extends State<LoginScreen> {
           _isLoading = false;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Server configuration is missing.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
+        _showMessage(
+          'Server configuration is missing.',
+          isError: true,
         );
 
         return;
@@ -220,13 +216,9 @@ class _LoginScreenState extends State<LoginScreen> {
             _isLoading = false;
           });
 
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Authentication token was not received. Please try again.',
-              ),
-              behavior: SnackBarBehavior.floating,
-            ),
+          _showMessage(
+            'Authentication token was not received. Please try again.',
+            isError: true,
           );
 
           return;
@@ -261,14 +253,10 @@ class _LoginScreenState extends State<LoginScreen> {
           _isLoading = false;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              responseData['message'] ??
-                  'Incorrect email or password.',
-            ),
-            behavior: SnackBarBehavior.floating,
-          ),
+        _showMessage(
+          responseData['message']?.toString() ??
+              'Incorrect email or password.',
+          isError: true,
         );
       }
     } catch (error) {
@@ -278,13 +266,9 @@ class _LoginScreenState extends State<LoginScreen> {
         _isLoading = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Unable to connect to the MindMate server.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
+      _showMessage(
+        'Unable to connect to the MindMate server.',
+        isError: true,
       );
     }
   }
@@ -563,6 +547,52 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  void _showMessage(String message, {bool isError = false}) {
+    const errorColor = Color(0xFFC96F5C);
+
+    ScaffoldMessenger.of(context).clearSnackBars();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        backgroundColor: isError ? errorColor : AppColors.mint,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: isError
+              ? const BorderSide(
+            color: errorColor,
+            width: 1,
+          )
+              : BorderSide.none,
+        ),
+        content: Row(
+          children: [
+            Icon(
+              isError
+                  ? Icons.error_outline_rounded
+                  : Icons.check_circle_rounded,
+              color: Colors.white,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

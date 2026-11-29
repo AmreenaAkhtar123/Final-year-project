@@ -2,6 +2,9 @@
 import express from 'express';
 import multer from 'multer';
 
+import FacialEmotionHistory from '../models/FacialEmotionHistory.js';
+import authMiddleware from '../middleware/auth_middleware.js';
+
 const router = express.Router();
 
 const mlServiceUrl = (
@@ -96,7 +99,11 @@ router.post('/api/emotion/text', async (req, res) => {
 
     if (
       typeof result.emotion !== 'string' ||
-      typeof result.confidence !== 'number'
+      typeof result.confidence !== 'number' ||
+      !Number.isFinite(result.confidence) ||
+      result.confidence < 0 ||
+      result.confidence > 1 ||
+      !result.scores
     ) {
       console.error('Invalid text ML response:', result);
 
@@ -248,9 +255,9 @@ router.post(
    POST /api/emotion/facial-vit
    Multipart field: file
 -------------------------------------------------- */
-
 router.post(
   '/api/emotion/facial-vit',
+  authMiddleware,
   facialUpload.single('file'),
   async (req, res) => {
     if (!req.file || !req.file.buffer?.length) {
@@ -332,13 +339,34 @@ router.post(
         });
       }
 
+      const allowedEmotions = ['Angry', 'Happy', 'Sad', 'Neutral'];
+
+      const normalizedEmotion =
+        result.emotion.charAt(0).toUpperCase() +
+        result.emotion.slice(1).toLowerCase();
+
+      if (!allowedEmotions.includes(normalizedEmotion)) {
+        return res.status(502).json({
+          success: false,
+          message: 'The facial emotion service returned an unsupported emotion.',
+        });
+      }
+
+      const historyRecord = await FacialEmotionHistory.create({
+        userId: req.user.userId,
+        emotion: normalizedEmotion,
+        confidence: result.confidence,
+        model: result.model || 'ViT',
+      });
+
       return res.json({
         success: true,
-        model: result.model,
-        predicted_emotion: result.emotion,
-        emotion: result.emotion,
+        model: result.model || 'ViT',
+        predicted_emotion: normalizedEmotion,
+        emotion: normalizedEmotion,
         confidence: result.confidence,
         scores: result.scores,
+        historyId: historyRecord._id,
       });
     } catch (error) {
       console.error(
@@ -353,6 +381,93 @@ router.post(
         message: timedOut
           ? 'ViT facial emotion analysis timed out. Please try again.'
           : 'The ViT facial emotion service is unavailable. Please try again.',
+      });
+    }
+  },
+);
+
+// --------------------------------------------------
+// FACIAL EMOTION HISTORY
+// --------------------------------------------------
+
+// GET /api/emotion/facial-history
+router.get(
+  '/api/emotion/facial-history',
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const history = await FacialEmotionHistory.find({
+        userId: req.user.userId,
+      }).sort({ createdAt: -1 });
+
+      return res.json({
+        success: true,
+        history,
+      });
+    } catch (error) {
+      console.error('Failed to fetch facial emotion history:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Unable to retrieve facial emotion history.',
+      });
+    }
+  },
+);
+
+// DELETE /api/emotion/facial-history/:id
+router.delete(
+  '/api/emotion/facial-history/:id',
+  authMiddleware,
+  async (req, res) => {
+    try {
+      const deletedRecord = await FacialEmotionHistory.findOneAndDelete({
+        _id: req.params.id,
+        userId: req.user.userId,
+      });
+
+      if (!deletedRecord) {
+        return res.status(404).json({
+          success: false,
+          message: 'History record not found.',
+        });
+      }
+
+      return res.json({
+        success: true,
+        message: 'History record deleted successfully.',
+      });
+    } catch (error) {
+      console.error('Failed to delete facial emotion record:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Unable to delete history record.',
+      });
+    }
+  },
+);
+
+// DELETE /api/emotion/facial-history
+router.delete(
+  '/api/emotion/facial-history',
+  authMiddleware,
+  async (req, res) => {
+    try {
+      await FacialEmotionHistory.deleteMany({
+        userId: req.user.userId,
+      });
+
+      return res.json({
+        success: true,
+        message: 'Facial emotion history cleared successfully.',
+      });
+    } catch (error) {
+      console.error('Failed to clear facial emotion history:', error);
+
+      return res.status(500).json({
+        success: false,
+        message: 'Unable to clear facial emotion history.',
       });
     }
   },

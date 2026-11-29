@@ -1,20 +1,16 @@
 
 import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter/painting.dart';
 
 class ProfileImageService {
   ProfileImageService._();
 
-  static final ValueNotifier<File?> profileImageNotifier =
-  ValueNotifier<File?>(null);
+  static final ValueNotifier<Uint8List?> profileImageNotifier =
+  ValueNotifier<Uint8List?>(null);
 
   static String get _profileImageUrl {
     final baseUrl = dotenv.env['API_BASE_URL'];
@@ -32,8 +28,10 @@ class ProfileImageService {
     final token = prefs.getString('auth_token');
     final email = prefs.getString('logged_in_email');
 
-    if (token == null || token.isEmpty ||
-        email == null || email.isEmpty) {
+    if (token == null ||
+        token.isEmpty ||
+        email == null ||
+        email.isEmpty) {
       throw Exception('No authenticated account found.');
     }
 
@@ -43,34 +41,55 @@ class ProfileImageService {
     };
   }
 
-  static Future<File> _getAccountCacheFile(String email) async {
-    final directory = await getApplicationDocumentsDirectory();
-
-    final profileDirectory = Directory(
-      '${directory.path}/mindmate_profile',
-    );
-
-    if (!await profileDirectory.exists()) {
-      await profileDirectory.create(recursive: true);
-    }
-
+  static String _getAccountCacheKey(String email) {
     final accountKey = base64Url.encode(
       utf8.encode(email.toLowerCase().trim()),
     );
 
-    return File(
-      '${profileDirectory.path}/profile_$accountKey.jpg',
+    return 'mindmate_profile_image_$accountKey';
+  }
+
+  static Future<Uint8List?> _getCachedImage(String email) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cachedImage = prefs.getString(_getAccountCacheKey(email));
+
+    if (cachedImage == null || cachedImage.isEmpty) {
+      return null;
+    }
+
+    try {
+      return base64Decode(cachedImage);
+    } catch (_) {
+      await prefs.remove(_getAccountCacheKey(email));
+      return null;
+    }
+  }
+
+  static Future<void> _saveCachedImage(
+      String email,
+      Uint8List imageBytes,
+      ) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    await prefs.setString(
+      _getAccountCacheKey(email),
+      base64Encode(imageBytes),
     );
   }
 
+  static Future<void> _clearCachedImage(String email) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_getAccountCacheKey(email));
+  }
+
   /// Loads the authenticated account's profile picture from the server.
-  static Future<File?> getProfileImage() async {
+  static Future<Uint8List?> getProfileImage() async {
     try {
       final account = await _getAccountDetails();
 
-      final cacheFile = await _getAccountCacheFile(
-        account['email']!,
-      );
+      // Show this account's cached image while fetching from the server.
+      final cachedImage = await _getCachedImage(account['email']!);
+      profileImageNotifier.value = cachedImage;
 
       final response = await http.get(
         Uri.parse(_profileImageUrl),
@@ -80,55 +99,38 @@ class ProfileImageService {
       );
 
       if (response.statusCode == 200) {
-        await cacheFile.writeAsBytes(
-          response.bodyBytes,
-          flush: true,
+        final imageBytes = response.bodyBytes;
+
+        await _saveCachedImage(
+          account['email']!,
+          imageBytes,
         );
 
-        profileImageNotifier.value = cacheFile;
-
-        return cacheFile;
+        profileImageNotifier.value = imageBytes;
+        return imageBytes;
       }
 
       if (response.statusCode == 404) {
-        if (await cacheFile.exists()) {
-          await cacheFile.delete();
-        }
-
+        await _clearCachedImage(account['email']!);
         profileImageNotifier.value = null;
-
         return null;
       }
 
-      // Use this account's cached image if the server is temporarily
-      // unavailable.
-      if (await cacheFile.exists()) {
-        profileImageNotifier.value = cacheFile;
-        return cacheFile;
-      }
-
-      profileImageNotifier.value = null;
-      return null;
+      // Keep the cached image if the server is temporarily unavailable.
+      profileImageNotifier.value = cachedImage;
+      return cachedImage;
     } catch (error) {
-      // Do not display another account's image when authentication
-      // or account information is unavailable.
+      // Use only the cache belonging to the authenticated account.
       try {
         final account = await _getAccountDetails();
+        final cachedImage = await _getCachedImage(account['email']!);
 
-        final cacheFile = await _getAccountCacheFile(
-          account['email']!,
-        );
-
-        if (await cacheFile.exists()) {
-          profileImageNotifier.value = cacheFile;
-          return cacheFile;
-        }
+        profileImageNotifier.value = cachedImage;
+        return cachedImage;
       } catch (_) {
-        // No authenticated account is available.
+        profileImageNotifier.value = null;
+        return null;
       }
-
-      profileImageNotifier.value = null;
-      return null;
     }
   }
 
@@ -137,8 +139,10 @@ class ProfileImageService {
     await getProfileImage();
   }
 
-  /// Uploads a selected photo and updates this account's local cache.
-  static Future<void> uploadProfileImage(File image) async {
+  /// Uploads JPEG image bytes and updates this account's local cache.
+  static Future<void> uploadProfileImage(
+      Uint8List imageBytes,
+      ) async {
     final account = await _getAccountDetails();
 
     final request = http.MultipartRequest(
@@ -152,7 +156,7 @@ class ProfileImageService {
     request.files.add(
       http.MultipartFile.fromBytes(
         'file',
-        await image.readAsBytes(),
+        imageBytes,
         filename: 'profile.jpg',
         contentType: MediaType('image', 'jpeg'),
       ),
@@ -170,16 +174,13 @@ class ProfileImageService {
       );
     }
 
-    final cacheFile = await _getAccountCacheFile(account['email']!);
+    await _saveCachedImage(
+      account['email']!,
+      imageBytes,
+    );
 
-// Remove the previous image from Flutter's image cache.
-    await FileImage(cacheFile).evict();
-
-// Save the newly uploaded image to the account cache.
-    await image.copy(cacheFile.path);
-
-// Notify all screens to display the updated image.
-    profileImageNotifier.value = cacheFile;
+    // Notify Home and Profile screens.
+    profileImageNotifier.value = Uint8List.fromList(imageBytes);
   }
 
   /// Deletes the authenticated account's profile picture.
@@ -199,19 +200,13 @@ class ProfileImageService {
       );
     }
 
-    final cacheFile = await _getAccountCacheFile(
-      account['email']!,
-    );
-
-    if (await cacheFile.exists()) {
-      await cacheFile.delete();
-    }
+    await _clearCachedImage(account['email']!);
 
     profileImageNotifier.value = null;
   }
 
   /// Clears the visible image when the current account logs out.
-  /// It does not delete the account's server image or local cache.
+  /// It does not delete the server image or local cache.
   static void clearCurrentImage() {
     profileImageNotifier.value = null;
   }
