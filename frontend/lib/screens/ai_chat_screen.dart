@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -39,7 +40,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
     super.dispose();
   }
 
-
+  // ==========================================================
+  // LOGIC (unchanged)
+  // ==========================================================
 
   Future<void> _sendMessage() async {
     final text = _messageController.text.trim();
@@ -101,8 +104,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       String currentReply = '';
       int? aiMessageIndex;
 
-      await for (final chunk
-      in response.stream.transform(utf8.decoder)) {
+      await for (final chunk in response.stream.transform(utf8.decoder)) {
         if (!mounted) {
           return;
         }
@@ -112,13 +114,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
         while (buffer.contains('\n')) {
           final newlineIndex = buffer.indexOf('\n');
 
-          final line = buffer
-              .substring(0, newlineIndex)
-              .trim();
+          final line = buffer.substring(0, newlineIndex).trim();
 
-          buffer = buffer.substring(
-            newlineIndex + 1,
-          );
+          buffer = buffer.substring(newlineIndex + 1);
 
           if (line.isEmpty) {
             continue;
@@ -129,17 +127,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
 
             final type = data['type'];
 
-            // -----------------------------------------
             // Conversation history ID
-            // -----------------------------------------
             if (type == 'interaction_id') {
-              final interactionId =
-              data['interactionId'];
+              final interactionId = data['interactionId'];
 
-              if (interactionId is String &&
-                  interactionId.isNotEmpty) {
-                _previousInteractionId =
-                    interactionId;
+              if (interactionId is String && interactionId.isNotEmpty) {
+                _previousInteractionId = interactionId;
 
                 debugPrint(
                   'Saved interaction ID: $_previousInteractionId',
@@ -147,14 +140,11 @@ class _AiChatScreenState extends State<AiChatScreen> {
               }
             }
 
-            // -----------------------------------------
             // Streaming AI text
-            // -----------------------------------------
             else if (type == 'text') {
               final streamedText = data['text'];
 
-              if (streamedText is! String ||
-                  streamedText.isEmpty) {
+              if (streamedText is! String || streamedText.isEmpty) {
                 continue;
               }
 
@@ -169,27 +159,23 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     ),
                   );
 
-                  aiMessageIndex =
-                      _messages.length - 1;
+                  aiMessageIndex = _messages.length - 1;
 
                   _isLoading = false;
                 });
               } else {
                 setState(() {
-                  _messages[aiMessageIndex!] =
-                      _ChatMessage(
-                        text: currentReply,
-                        isUser: false,
-                      );
+                  _messages[aiMessageIndex!] = _ChatMessage(
+                    text: currentReply,
+                    isUser: false,
+                  );
                 });
               }
 
               _scrollToBottom();
             }
 
-            // -----------------------------------------
             // Gemini finished
-            // -----------------------------------------
             else if (type == 'done') {
               if (mounted) {
                 setState(() {
@@ -198,9 +184,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
               }
             }
 
-            // -----------------------------------------
             // Backend / Gemini error
-            // -----------------------------------------
             else if (type == 'error') {
               if (mounted) {
                 setState(() {
@@ -217,44 +201,29 @@ class _AiChatScreenState extends State<AiChatScreen> {
               }
             }
           } catch (error) {
-            debugPrint(
-              'JSON parsing error: $error',
-            );
-
-            debugPrint(
-              'Problematic line: $line',
-            );
+            debugPrint('JSON parsing error: $error');
+            debugPrint('Problematic line: $line');
           }
         }
       }
 
-      // ---------------------------------------------
       // Handle anything remaining in the buffer
-      // ---------------------------------------------
       final remainingLine = buffer.trim();
 
       if (remainingLine.isNotEmpty) {
         try {
-          final data = jsonDecode(
-            remainingLine,
-          );
+          final data = jsonDecode(remainingLine);
 
           final type = data['type'];
 
-          // Save interaction ID if it arrived
-          // in the final chunk.
           if (type == 'interaction_id') {
-            final interactionId =
-            data['interactionId'];
+            final interactionId = data['interactionId'];
 
-            if (interactionId is String &&
-                interactionId.isNotEmpty) {
-              _previousInteractionId =
-                  interactionId;
+            if (interactionId is String && interactionId.isNotEmpty) {
+              _previousInteractionId = interactionId;
 
               debugPrint(
-                'Saved final interaction ID: '
-                    '$_previousInteractionId',
+                'Saved final interaction ID: $_previousInteractionId',
               );
             }
           }
@@ -262,8 +231,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
           if (type == 'text') {
             final streamedText = data['text'];
 
-            if (streamedText is String &&
-                streamedText.isNotEmpty) {
+            if (streamedText is String && streamedText.isNotEmpty) {
               currentReply += streamedText;
 
               if (aiMessageIndex == null) {
@@ -275,37 +243,30 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     ),
                   );
 
-                  aiMessageIndex =
-                      _messages.length - 1;
+                  aiMessageIndex = _messages.length - 1;
                 });
               } else {
                 setState(() {
-                  _messages[aiMessageIndex!] =
-                      _ChatMessage(
-                        text: currentReply,
-                        isUser: false,
-                      );
+                  _messages[aiMessageIndex!] = _ChatMessage(
+                    text: currentReply,
+                    isUser: false,
+                  );
                 });
               }
             }
           }
         } catch (error) {
-          debugPrint(
-            'Final JSON parsing error: $error',
-          );
+          debugPrint('Final JSON parsing error: $error');
         }
       }
 
-      // ---------------------------------------------
       // Only show an error if Gemini sent no text
-      // ---------------------------------------------
       if (mounted) {
         if (currentReply.trim().isEmpty) {
           setState(() {
             _messages.add(
               const _ChatMessage(
-                text:
-                'I didn’t receive a response. Please try again.',
+                text: 'I didn’t receive a response. Please try again.',
                 isUser: false,
               ),
             );
@@ -335,9 +296,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
         _isLoading = false;
       });
 
-      debugPrint(
-        'AI Chat Streaming Error: $error',
-      );
+      debugPrint('AI Chat Streaming Error: $error');
     }
   }
 
@@ -359,9 +318,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
     _messageController.text = text;
 
     _messageController.selection = TextSelection.fromPosition(
-      TextPosition(
-        offset: _messageController.text.length,
-      ),
+      TextPosition(offset: _messageController.text.length),
     );
   }
 
@@ -375,6 +332,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
       builder: (dialogContext) {
         return AlertDialog(
           backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: const Text(
             'Start a new chat?',
             style: TextStyle(
@@ -382,12 +342,12 @@ class _AiChatScreenState extends State<AiChatScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          content: const Text(
+          content: Text(
             'Your current conversation will be cleared and '
                 'MindMate will start a fresh conversation.',
             style: TextStyle(
-              color: AppColors.navy,
-              fontSize: 13,
+              color: AppColors.navy.withValues(alpha: 0.7),
+              fontSize: 13.5,
               height: 1.5,
             ),
           ),
@@ -423,7 +383,9 @@ class _AiChatScreenState extends State<AiChatScreen> {
                   _messageController.clear();
                 });
 
-                _scrollController.jumpTo(0);
+                if (_scrollController.hasClients) {
+                  _scrollController.jumpTo(0);
+                }
               },
               child: const Text(
                 'New Chat',
@@ -439,488 +401,15 @@ class _AiChatScreenState extends State<AiChatScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        elevation: 0,
-        surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          padding: const EdgeInsets.only(left: 8),
-          onPressed: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-            }
-          },
-          style: IconButton.styleFrom(
-            fixedSize: const Size(40, 40),
-            backgroundColor: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-              side: const BorderSide(
-                color: AppColors.borderMint,
-              ),
-            ),
-            padding: EdgeInsets.zero,
-          ),
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: AppColors.navy,
-            size: 18,
-          ),
-        ),
-        titleSpacing: 0,
-        title: Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: AppColors.lightMint,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.smart_toy_outlined,
-                color: AppColors.mint,
-                size: 21,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'MindMate',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                SizedBox(height: 1),
-                Text(
-                  'AI Companion',
-                  style: TextStyle(
-                    color: AppColors.mint,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-        actions: [
-          IconButton(
-            onPressed: _isLoading ? null : _startNewChat,
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: AppColors.navy,
-              size: 22,
-            ),
-          ),
-          IconButton(
-            onPressed: _showInfo,
-            icon: const Icon(
-              Icons.info_outline_rounded,
-              color: AppColors.navy,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: _messages.isEmpty
-                ? _buildEmptyState()
-                : ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(
-                18,
-                10,
-                18,
-                20,
-              ),
-              physics: const BouncingScrollPhysics(),
-              itemCount:
-              _messages.length + (_isLoading ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (_isLoading && index == _messages.length) {
-                  return _buildTypingIndicator();
-                }
-
-                final message = _messages[index];
-
-                return _buildMessageBubble(message);
-              },
-            ),
-          ),
-          _buildSuggestions(),
-          _buildInputArea(),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildMessageBubble(_ChatMessage message) {
-    return Align(
-      alignment: message.isUser
-          ? Alignment.centerRight
-          : Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(
-          mainAxisAlignment: message.isUser
-              ? MainAxisAlignment.end
-              : MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            if (!message.isUser) ...[
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: AppColors.lightMint,
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: const Icon(
-                  Icons.smart_toy_outlined,
-                  color: AppColors.mint,
-                  size: 17,
-                ),
-              ),
-              const SizedBox(width: 8),
-            ],
-            Flexible(
-              child: Container(
-                constraints: const BoxConstraints(
-                  maxWidth: 300,
-                ),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: message.isUser
-                      ? AppColors.navy
-                      : Colors.white,
-                  borderRadius: BorderRadius.only(
-                    topLeft: const Radius.circular(18),
-                    topRight: const Radius.circular(18),
-                    bottomLeft: Radius.circular(
-                      message.isUser ? 18 : 5,
-                    ),
-                    bottomRight: Radius.circular(
-                      message.isUser ? 5 : 18,
-                    ),
-                  ),
-                  border: message.isUser
-                      ? null
-                      : Border.all(
-                    color: AppColors.borderMint,
-                  ),
-                ),
-                child: message.isUser
-                    ? Text(
-                  message.text,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    height: 1.45,
-                  ),
-                )
-                    : MarkdownBody(
-                  data: message.text,
-                  selectable: true,
-                  styleSheet: MarkdownStyleSheet(
-                    p: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 12.5,
-                      height: 1.45,
-                    ),
-                    strong: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      height: 1.45,
-                    ),
-                    em: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 12.5,
-                      fontStyle: FontStyle.italic,
-                      height: 1.45,
-                    ),
-                    listBullet: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 12.5,
-                      height: 1.45,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTypingIndicator() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: AppColors.lightMint,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(
-                Icons.smart_toy_outlined,
-                color: AppColors.mint,
-                size: 17,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 13,
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(18),
-                  topRight: Radius.circular(18),
-                  bottomLeft: Radius.circular(5),
-                  bottomRight: Radius.circular(18),
-                ),
-                border: Border.all(
-                  color: AppColors.borderMint,
-                ),
-              ),
-              child: const SizedBox(
-                width: 30,
-                height: 16,
-                child: Center(
-                  child: SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.mint,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(30),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 75,
-              height: 75,
-              decoration: BoxDecoration(
-                color: AppColors.lightMint,
-                borderRadius: BorderRadius.circular(25),
-              ),
-              child: const Icon(
-                Icons.smart_toy_outlined,
-                color: AppColors.mint,
-                size: 36,
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'What’s on your mind?',
-              style: TextStyle(
-                color: AppColors.navy,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'You can talk to MindMate about how you’re feeling.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.navy.withValues(alpha: 0.55),
-                fontSize: 12.5,
-                height: 1.5,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSuggestions() {
-    final suggestions = [
-      'I feel stressed',
-      'I feel anxious',
-      'I need someone to talk to',
-    ];
-
-    return SizedBox(
-      height: 42,
-      child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 18),
-        scrollDirection: Axis.horizontal,
-        itemCount: suggestions.length,
-        separatorBuilder: (_, __) {
-          return const SizedBox(width: 8);
-        },
-        itemBuilder: (context, index) {
-          return OutlinedButton(
-            onPressed: _isLoading
-                ? null
-                : () {
-              _useSuggestion(suggestions[index]);
-            },
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.navy,
-              backgroundColor: Colors.white,
-              side: const BorderSide(
-                color: AppColors.borderMint,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 13,
-              ),
-            ),
-            child: Text(
-              suggestions[index],
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildInputArea() {
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-          14,
-          10,
-          14,
-          12,
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _messageController,
-                minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.newline,
-                enabled: !_isLoading,
-                style: const TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 12.5,
-                ),
-                decoration: InputDecoration(
-                  hintText: 'Write a message...',
-                  hintStyle: TextStyle(
-                    color: AppColors.navy.withValues(alpha: 0.40),
-                    fontSize: 12,
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 12,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    borderSide: const BorderSide(
-                      color: AppColors.borderMint,
-                    ),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    borderSide: const BorderSide(
-                      color: AppColors.borderMint,
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(18),
-                    borderSide: const BorderSide(
-                      color: AppColors.mint,
-                      width: 1.2,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: _isLoading
-                    ? AppColors.borderMint
-                    : AppColors.mint,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: IconButton(
-                onPressed: _isLoading ? null : _sendMessage,
-                icon: _isLoading
-                    ? const SizedBox(
-                  width: 19,
-                  height: 19,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-                    : const Icon(
-                  Icons.send_rounded,
-                  color: Colors.white,
-                  size: 20,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _showInfo() {
     showDialog(
       context: context,
       builder: (context) {
         return AlertDialog(
           backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
           title: const Text(
             'About MindMate AI',
             style: TextStyle(
@@ -928,13 +417,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
               fontWeight: FontWeight.w800,
             ),
           ),
-          content: const Text(
+          content: Text(
             'MindMate is designed to provide supportive conversations '
                 'and wellbeing guidance. It is not a replacement for a '
                 'qualified mental health professional or emergency service.',
             style: TextStyle(
-              color: AppColors.navy,
-              fontSize: 13,
+              color: AppColors.navy.withValues(alpha: 0.7),
+              fontSize: 13.5,
               height: 1.5,
             ),
           ),
@@ -956,6 +445,551 @@ class _AiChatScreenState extends State<AiChatScreen> {
       },
     );
   }
+
+  // ==========================================================
+  // BUILD
+  // ==========================================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          // Width of the content area (screen minus the shell's sidebar).
+          final wide = constraints.maxWidth >= 700;
+          return _buildChatArea(wide: wide);
+        },
+      ),
+    );
+  }
+
+  // ==========================================================
+  // CHAT AREA
+  // ==========================================================
+
+  Widget _buildChatArea({required bool wide}) {
+    final hPad = wide ? 40.0 : 16.0;
+
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 960),
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                hPad,
+                wide ? 26 : 14,
+                hPad,
+                wide ? 16 : 12,
+              ),
+              child: _buildTopBar(wide: wide),
+            ),
+            Container(
+              height: 1.5,
+              margin: EdgeInsets.symmetric(horizontal: hPad),
+              decoration: BoxDecoration(
+                color: AppColors.mint.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final available = constraints.maxWidth - (hPad * 2) - 40;
+                  final maxBubble =
+                  (available * (wide ? 0.78 : 0.86)).clamp(200.0, 640.0);
+
+                  return ListView.builder(
+                    controller: _scrollController,
+                    padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 12),
+                    physics: const BouncingScrollPhysics(),
+                    itemCount: _messages.length + (_isLoading ? 1 : 0),
+                    itemBuilder: (context, index) {
+                      if (_isLoading && index == _messages.length) {
+                        return _buildTypingIndicator();
+                      }
+
+                      return _buildMessageBubble(
+                        _messages[index],
+                        maxBubble,
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+            _buildSuggestions(hPad),
+            _buildInputArea(wide: wide, hPad: hPad),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==========================================================
+  // TOP BAR
+  // ==========================================================
+
+  Widget _squareAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback? onTap,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: MouseRegion(
+        cursor: onTap == null
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
+        child: Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.borderMint),
+              ),
+              child: Icon(
+                icon,
+                color: onTap == null
+                    ? AppColors.navy.withValues(alpha: 0.3)
+                    : AppColors.navy,
+                size: 20,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _botAvatar(double size) {
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: AppColors.lightMint,
+        borderRadius: BorderRadius.circular(size * 0.34),
+        border: Border.all(color: AppColors.borderMint),
+      ),
+      child: Icon(
+        Icons.smart_toy_outlined,
+        color: AppColors.mint,
+        size: size * 0.54,
+      ),
+    );
+  }
+
+  Widget _buildTopBar({required bool wide}) {
+    return Row(
+      children: [
+        _squareAction(
+          icon: Icons.arrow_back_ios_new_rounded,
+          tooltip: 'Back',
+          onTap: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
+          },
+        ),
+        const SizedBox(width: 12),
+        _botAvatar(46),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'MindMate',
+                style: TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Row(
+                children: [
+                  Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(
+                      color: AppColors.mint,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'AI Companion · Online',
+                    style: TextStyle(
+                      color: AppColors.navy.withValues(alpha: 0.55),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (wide)
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: MouseRegion(
+              cursor: _isLoading
+                  ? SystemMouseCursors.basic
+                  : SystemMouseCursors.click,
+              child: OutlinedButton.icon(
+                onPressed: _isLoading ? null : _startNewChat,
+                icon: const Icon(Icons.add_comment_outlined, size: 17),
+                label: const Text(
+                  'New chat',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.navy,
+                  backgroundColor: Colors.white,
+                  minimumSize: const Size(0, 44),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  side: const BorderSide(color: AppColors.borderMint),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+          )
+        else ...[
+          _squareAction(
+            icon: Icons.refresh_rounded,
+            tooltip: 'New chat',
+            onTap: _isLoading ? null : _startNewChat,
+          ),
+          const SizedBox(width: 8),
+        ],
+        _squareAction(
+          icon: Icons.info_outline_rounded,
+          tooltip: 'About MindMate',
+          onTap: _showInfo,
+        ),
+      ],
+    );
+  }
+
+  // ==========================================================
+  // MESSAGES
+  // ==========================================================
+
+  Widget _buildMessageBubble(_ChatMessage message, double maxWidth) {
+    final isUser = message.isUser;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        mainAxisAlignment:
+        isUser ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!isUser) ...[
+            _botAvatar(34),
+            const SizedBox(width: 10),
+          ],
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxWidth),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 13,
+                ),
+                decoration: BoxDecoration(
+                  color: isUser ? AppColors.navy : Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(20),
+                    topRight: const Radius.circular(20),
+                    bottomLeft: Radius.circular(isUser ? 20 : 6),
+                    bottomRight: Radius.circular(isUser ? 6 : 20),
+                  ),
+                  border: isUser
+                      ? null
+                      : Border.all(color: AppColors.borderMint),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.navy
+                          .withValues(alpha: isUser ? 0.10 : 0.03),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: isUser
+                    ? Text(
+                  message.text,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                )
+                    : MarkdownBody(
+                  data: message.text,
+                  selectable: true,
+                  styleSheet: _markdownStyle(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  MarkdownStyleSheet _markdownStyle() {
+    const base = TextStyle(
+      color: AppColors.navy,
+      fontSize: 14,
+      height: 1.5,
+    );
+
+    return MarkdownStyleSheet(
+      p: base,
+      strong: base.copyWith(fontWeight: FontWeight.w800),
+      em: base.copyWith(fontStyle: FontStyle.italic),
+      listBullet: base,
+      h1: base.copyWith(fontSize: 18, fontWeight: FontWeight.w800),
+      h2: base.copyWith(fontSize: 16.5, fontWeight: FontWeight.w800),
+      h3: base.copyWith(fontSize: 15, fontWeight: FontWeight.w800),
+      a: base.copyWith(
+        color: AppColors.mint,
+        decoration: TextDecoration.underline,
+      ),
+      code: base.copyWith(
+        fontFamily: 'monospace',
+        fontSize: 12.5,
+        backgroundColor: AppColors.lightMint,
+      ),
+      codeblockDecoration: BoxDecoration(
+        color: AppColors.lightMint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      blockquote: base.copyWith(
+        color: AppColors.navy.withValues(alpha: 0.7),
+      ),
+      blockquoteDecoration: BoxDecoration(
+        color: AppColors.lightMint.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(8),
+        border: const Border(
+          left: BorderSide(color: AppColors.mint, width: 3),
+        ),
+      ),
+      blockSpacing: 8,
+    );
+  }
+
+  Widget _buildTypingIndicator() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          _botAvatar(34),
+          const SizedBox(width: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(20),
+                bottomLeft: Radius.circular(6),
+                bottomRight: Radius.circular(20),
+              ),
+              border: Border.all(color: AppColors.borderMint),
+            ),
+            child: const _TypingDots(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
+  // SUGGESTIONS + COMPOSER
+  // ==========================================================
+
+  Widget _buildSuggestions(double hPad) {
+    final suggestions = [
+      ('I feel stressed', Icons.bolt_rounded),
+      ('I feel anxious', Icons.air_rounded),
+      ('I need someone to talk to', Icons.forum_outlined),
+    ];
+
+    return SizedBox(
+      height: 54,
+      child: ListView.separated(
+        padding: EdgeInsets.symmetric(horizontal: hPad, vertical: 7),
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        itemCount: suggestions.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 9),
+        itemBuilder: (context, index) {
+          final item = suggestions[index];
+
+          return MouseRegion(
+            cursor: _isLoading
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
+            child: OutlinedButton.icon(
+              onPressed: _isLoading ? null : () => _useSuggestion(item.$1),
+              icon: Icon(item.$2, size: 15, color: AppColors.mint),
+              label: Text(
+                item.$1,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.navy,
+                backgroundColor: Colors.white,
+                side: const BorderSide(color: AppColors.borderMint),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildInputArea({required bool wide, required double hPad}) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(hPad, 6, hPad, wide ? 22 : 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 6, 6, 6),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.borderMint),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.navy.withValues(alpha: 0.04),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _messageController,
+                    minLines: 1,
+                    maxLines: 5,
+                    textInputAction: TextInputAction.newline,
+                    enabled: !_isLoading,
+                    style: const TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 14,
+                      height: 1.45,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: 'Write a message...',
+                      hintStyle: TextStyle(
+                        color: AppColors.navy.withValues(alpha: 0.38),
+                        fontSize: 14,
+                      ),
+                      filled: false,
+                      isDense: true,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      disabledBorder: InputBorder.none,
+                      contentPadding:
+                      const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                MouseRegion(
+                  cursor: _isLoading
+                      ? SystemMouseCursors.basic
+                      : SystemMouseCursors.click,
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color:
+                      _isLoading ? AppColors.borderMint : AppColors.mint,
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: IconButton(
+                      onPressed: _isLoading ? null : _sendMessage,
+                      icon: _isLoading
+                          ? const SizedBox(
+                        width: 19,
+                        height: 19,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                          : const Icon(
+                        Icons.arrow_upward_rounded,
+                        color: Colors.white,
+                        size: 22,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.lock_outline_rounded,
+                color: AppColors.navy.withValues(alpha: 0.38),
+                size: 13,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'MindMate offers supportive guidance, not professional care.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: AppColors.navy.withValues(alpha: 0.45),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ChatMessage {
@@ -966,4 +1000,55 @@ class _ChatMessage {
     required this.text,
     required this.isUser,
   });
+}
+
+// ============================================================
+// TYPING DOTS
+// ============================================================
+
+class _TypingDots extends StatefulWidget {
+  const _TypingDots();
+
+  @override
+  State<_TypingDots> createState() => _TypingDotsState();
+}
+
+class _TypingDotsState extends State<_TypingDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1200),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) {
+            final t = (_controller.value + i * 0.18) % 1.0;
+            final v = (math.sin(t * 2 * math.pi) + 1) / 2;
+
+            return Container(
+              width: 8,
+              height: 8,
+              margin: EdgeInsets.only(right: i == 2 ? 0 : 5),
+              decoration: BoxDecoration(
+                color: AppColors.mint.withValues(alpha: 0.3 + 0.7 * v),
+                shape: BoxShape.circle,
+              ),
+            );
+          }),
+        );
+      },
+    );
+  }
 }
