@@ -3,16 +3,22 @@ import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/services/assessment_service.dart';
 
+// Same responsive breakpoints as the other MindMate screens.
+const double _kTablet = 600;
+const double _kDesktop = 900;
+
 class StudentWellbeingScreen extends StatefulWidget {
   const StudentWellbeingScreen({super.key});
 
   @override
-  State<StudentWellbeingScreen> createState() =>
-      _StudentWellbeingScreenState();
+  State<StudentWellbeingScreen> createState() => _StudentWellbeingScreenState();
 }
 
-class _StudentWellbeingScreenState
-    extends State<StudentWellbeingScreen> {
+class _StudentWellbeingScreenState extends State<StudentWellbeingScreen> {
+  // ---------------------------------------------------------------------------
+  // STATE + LOGIC (unchanged)
+  // ---------------------------------------------------------------------------
+
   int _currentQuestion = 0;
   bool _isSaving = false;
 
@@ -49,6 +55,8 @@ class _StudentWellbeingScreenState
   ];
 
   void _selectAnswer(int index) {
+    if (_isSaving) return;
+
     setState(() {
       _answers[_currentQuestion] = index;
     });
@@ -76,6 +84,23 @@ class _StudentWellbeingScreenState
 
     setState(() {
       _currentQuestion--;
+    });
+  }
+
+  /// A question can be opened from the overview only when every question
+  /// before it has been answered.
+  bool _canJumpTo(int index) {
+    for (var i = 0; i < index; i++) {
+      if (_answers[i] == null) return false;
+    }
+    return true;
+  }
+
+  void _jumpTo(int index) {
+    if (_isSaving || !_canJumpTo(index)) return;
+
+    setState(() {
+      _currentQuestion = index;
     });
   }
 
@@ -117,98 +142,148 @@ class _StudentWellbeingScreenState
         context: context,
         barrierDismissible: false,
         builder: (dialogContext) {
-          return AlertDialog(
+          return Dialog(
             backgroundColor: Colors.white,
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(24),
+              borderRadius: BorderRadius.circular(26),
             ),
-            title: const Text(
-              'Assessment Complete',
-              style: TextStyle(
-                color: AppColors.navy,
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 26, 24, 20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Assessment Complete',
+                      style: TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: const BoxDecoration(
+                        color: AppColors.lightMint,
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.school_rounded,
+                        color: AppColors.mint,
+                        size: 40,
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'YOUR CURRENT RESULT',
+                      style: TextStyle(
+                        color: AppColors.navy.withValues(alpha: 0.55),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.3,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      level,
+                      style: const TextStyle(
+                        color: AppColors.mint,
+                        fontSize: 30,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.lightMint,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        'Score: $score / 60',
+                        style: const TextStyle(
+                          color: AppColors.navy,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    Text(
+                      'This result is for wellbeing awareness only and is '
+                          'not a medical diagnosis.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: AppColors.navy.withValues(alpha: 0.6),
+                        fontSize: 12,
+                        height: 1.5,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.check_circle_rounded,
+                          color: AppColors.mint,
+                          size: 15,
+                        ),
+                        SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            'Your assessment has been saved successfully.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: AppColors.mint,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          Navigator.pop(dialogContext);
+                          Navigator.pop(context);
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.mint,
+                          foregroundColor: Colors.white,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: const Text(
+                          'Done',
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 75,
-                  height: 75,
-                  decoration: const BoxDecoration(
-                    color: AppColors.lightMint,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.school_rounded,
-                    color: AppColors.mint,
-                    size: 38,
-                  ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Your current result',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  level,
-                  style: const TextStyle(
-                    color: AppColors.mint,
-                    fontSize: 25,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Score: $score / 60',
-                  style: TextStyle(
-                    color: AppColors.navy.withValues(alpha: 0.55),
-                    fontSize: 11,
-                  ),
-                ),
-                const SizedBox(height: 15),
-                Text(
-                  'This result is for wellbeing awareness only and is not a medical diagnosis.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.navy.withValues(alpha: 0.55),
-                    fontSize: 10.5,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  'Your assessment has been saved successfully.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.mint,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () {
-                  Navigator.pop(dialogContext);
-                  Navigator.pop(context);
-                },
-                child: const Text(
-                  'Done',
-                  style: TextStyle(
-                    color: AppColors.mint,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
           );
         },
       );
@@ -225,240 +300,469 @@ class _StudentWellbeingScreenState
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  // ---------------------------------------------------------------------------
+  // ALERTS
+  // ---------------------------------------------------------------------------
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
-      ),
-    );
-  }
+  static const Color _kErrorColor = Color(0xFFC96F5C);
 
-  @override
-  Widget build(BuildContext context) {
-    final progress =
-        (_currentQuestion + 1) / _questions.length;
+  void _showMessage(String message, {bool isError = true}) {
+    if (!mounted) return;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
-        child: Container(
-          color: AppColors.background,
-          padding: const EdgeInsets.fromLTRB(
-            18,
-            30,
-            18,
-            10,
+    final double screenWidth = MediaQuery.of(context).size.width;
+
+    // Comfortable width on web / tablet.
+    final double sideMargin =
+    screenWidth > 520 ? (screenWidth - 480) / 2 : 16;
+
+    // On mobile / tablet the action bar is pinned at the bottom (~80px),
+    // so lift the alert above it. On desktop there is no pinned bar.
+    final double bottomMargin = screenWidth >= _kDesktop ? 24 : 92;
+
+    final Color bg = isError ? _kErrorColor : AppColors.mint;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: bg,
+          elevation: 0,
+          margin: EdgeInsets.fromLTRB(sideMargin, 16, sideMargin, bottomMargin),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          duration: const Duration(seconds: 3),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: bg, width: 1),
           ),
-          child: Row(
+          content: Row(
             children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () {
-                    Navigator.pop(context);
-                  },
-                  borderRadius: BorderRadius.circular(10),
-                  child: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: AppColors.borderMint,
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: AppColors.navy,
-                      size: 15,
-                    ),
+              Icon(
+                isError
+                    ? Icons.error_outline_rounded
+                    : Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    height: 1.35,
                   ),
                 ),
               ),
-
-              const Expanded(
-                child: Center(
-                  child: Text(
-                    'Assessments',
-                    style: TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(width: 34),
             ],
           ),
         ),
-      ),
+      );
+  }
 
+  // ignore: unused_element
+  void _showSuccess(String message) => _showMessage(message, isError: false);
+
+  // ---------------------------------------------------------------------------
+  // BUILD
+  // ---------------------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(
-                  22,
-                  12,
-                  22,
-                  25,
-                ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            final wide = w >= _kDesktop;
+            final medium = !wide && w >= _kTablet;
+
+            final hPad = wide
+                ? 40.0
+                : medium
+                ? 28.0
+                : 20.0;
+
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildTopCard(),
-
-                    const SizedBox(height: 25),
-
-                    Row(
-                      children: [
-                        Text(
-                          'Question ${_currentQuestion + 1} of ${_questions.length}',
-                          style: const TextStyle(
-                            color: AppColors.navy,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${(progress * 100).round()}%',
-                          style: TextStyle(
-                            color: AppColors.navy.withValues(
-                              alpha: 0.45,
-                            ),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        hPad,
+                        wide ? 28 : 16,
+                        hPad,
+                        wide ? 16 : 12,
+                      ),
+                      child: _buildTopBar(wide: wide),
                     ),
-
-                    const SizedBox(height: 9),
-
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(10),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 7,
-                        backgroundColor: AppColors.lightMint,
-                        valueColor:
-                        const AlwaysStoppedAnimation<Color>(
-                          AppColors.mint,
-                        ),
+                    Container(
+                      height: 1.5,
+                      margin: EdgeInsets.symmetric(horizontal: hPad),
+                      decoration: BoxDecoration(
+                        color: AppColors.mint.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(2),
                       ),
                     ),
-
-                    const SizedBox(height: 32),
-
-                    Text(
-                      _questions[_currentQuestion],
-                      style: const TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                        height: 1.3,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-
-                    const SizedBox(height: 26),
-
-                    ...List.generate(
-                      _options.length,
-                          (index) {
-                        return Padding(
-                          padding: const EdgeInsets.only(
-                            bottom: 12,
-                          ),
-                          child: _buildAnswerOption(
-                            index: index,
-                            text: _options[index],
-                          ),
-                        );
-                      },
-                    ),
-
                     const SizedBox(height: 8),
-
-                    _buildInfoNote(),
+                    Expanded(
+                      child: wide
+                          ? _buildWideBody(hPad)
+                          : _buildNarrowBody(hPad),
+                    ),
+                    // On mobile / tablet the actions stay pinned at the bottom.
+                    if (!wide) _buildBottomBar(hPad),
                   ],
                 ),
               ),
-            ),
-
-            _buildBottomBar(),
-          ],
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildTopCard() {
+  // ---------------------------------------------------------------------------
+  // HEADER
+  // ---------------------------------------------------------------------------
+
+  Widget _buildTopBar({required bool wide}) {
+    return Row(
+      children: [
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: () => Navigator.of(context).maybePop(),
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.borderMint),
+                ),
+                child: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: AppColors.navy,
+                  size: 18,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Student Wellbeing',
+                style: TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              if (!wide) ...[
+                const SizedBox(height: 3),
+                Text(
+                  'Reflect on your academic experience 🌿',
+                  style: TextStyle(
+                    color: AppColors.navy.withValues(alpha: 0.5),
+                    fontSize: 12,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // LAYOUTS
+  // ---------------------------------------------------------------------------
+
+  /// Desktop: fixed left info panel + independently scrolling question area.
+  Widget _buildWideBody(double hPad) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 420 + hPad,
+          child: ScrollConfiguration(
+            behavior:
+            ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(hPad, 6, 22, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildIntro(wide: true),
+                  const SizedBox(height: 26),
+                  _buildHeroCard(),
+                  const SizedBox(height: 18),
+                  _buildOverviewCard(),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ScrollConfiguration(
+            behavior:
+            ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(6, 6, hPad, 40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildQuestionCard(),
+                  const SizedBox(height: 18),
+                  _buildNavButtons(),
+                  const SizedBox(height: 18),
+                  _buildInfoNote(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Mobile / tablet: single scrolling column with a pinned action bar.
+  Widget _buildNarrowBody(double hPad) {
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 24),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildHeroCard(compact: true),
+                const SizedBox(height: 18),
+                _buildQuestionCard(),
+                const SizedBox(height: 18),
+                _buildInfoNote(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // SHARED BUILDING BLOCKS
+  // ---------------------------------------------------------------------------
+
+  Widget _card({
+    required Widget child,
+    EdgeInsets padding = const EdgeInsets.all(20),
+  }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
+      padding: padding,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.borderMint),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.03),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // INTRO + HERO
+  // ---------------------------------------------------------------------------
+
+  Widget _buildIntro({required bool wide}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          wide ? 'How has your\nstudent experience been?' : 'How has your student experience been?',
+          style: TextStyle(
+            color: AppColors.navy,
+            fontSize: wide ? 34 : 27,
+            height: 1.12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Reflect on your academic pressure and daily student experience. '
+              'There are no right or wrong answers.',
+          style: TextStyle(
+            color: AppColors.navy.withValues(alpha: 0.6),
+            fontSize: 14,
+            height: 1.5,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Dark gradient card. [compact] drops the step list for small screens.
+  Widget _buildHeroCard({bool compact = false}) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(compact ? 18 : 22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
+          colors: [AppColors.navy, Color(0xFF29495A)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            AppColors.navy,
-            Color(0xFF294253),
-          ],
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.16),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
+                ),
+                child: const Icon(
+                  Icons.school_rounded,
+                  color: AppColors.mint,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'STUDENT WELLBEING',
+                      style: TextStyle(
+                        color: AppColors.mint,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      'Student Wellbeing Check',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: compact ? 18 : 21,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Reflect on your academic pressure and overall student experience.',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 12.5,
+              height: 1.5,
+            ),
+          ),
+          if (!compact) ...[
+            const SizedBox(height: 18),
+            _heroStep(
+              Icons.touch_app_rounded,
+              'Choose',
+              'Pick the option that fits you best.',
+            ),
+            const SizedBox(height: 10),
+            _heroStep(
+              Icons.timer_outlined,
+              'Take your time',
+              '20 questions, about 5 minutes.',
+            ),
+            const SizedBox(height: 10),
+            _heroStep(
+              Icons.insights_rounded,
+              'Reflect',
+              'Review your result and save it to your account.',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _heroStep(IconData icon, String title, String description) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
       ),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: AppColors.mint.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(15),
-            ),
-            child: const Icon(
-              Icons.school_rounded,
-              color: AppColors.mint,
-              size: 26,
-            ),
-          ),
-
-          const SizedBox(width: 13),
-
+          Icon(icon, color: AppColors.mint, size: 20),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Student Wellbeing Check',
-                  style: TextStyle(
+                Text(
+                  title,
+                  style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 Text(
-                  'Reflect on your academic pressure and overall student experience.',
+                  description,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.65),
-                    fontSize: 10.5,
-                    height: 1.4,
+                    color: Colors.white.withValues(alpha: 0.6),
+                    fontSize: 11.5,
+                    height: 1.35,
                   ),
                 ),
               ],
@@ -469,89 +773,280 @@ class _StudentWellbeingScreenState
     );
   }
 
-  Widget _buildAnswerOption({
-    required int index,
-    required String text,
-  }) {
-    final selected =
-        _answers[_currentQuestion] == index;
+  // ---------------------------------------------------------------------------
+  // QUESTION OVERVIEW (desktop left panel)
+  // ---------------------------------------------------------------------------
 
-    return GestureDetector(
-      onTap: () {
-        _selectAnswer(index);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
-        ),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.lightMint
-              : Colors.white,
-          borderRadius: BorderRadius.circular(17),
-          border: Border.all(
-            color: selected
-                ? AppColors.mint
-                : AppColors.borderMint,
-            width: selected ? 1.4 : 1,
+  Widget _buildOverviewCard() {
+    final answered = _answers.where((a) => a != null).length;
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.lightMint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.grid_view_rounded,
+                  color: AppColors.mint,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Your progress',
+                      style: TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$answered of ${_questions.length} answered',
+                      style: TextStyle(
+                        color: AppColors.navy.withValues(alpha: 0.55),
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-        ),
-        child: Row(
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: selected
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: List.generate(_questions.length, _buildOverviewDot),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildOverviewDot(int index) {
+    final current = index == _currentQuestion;
+    final done = _answers[index] != null;
+    final enabled = !_isSaving && _canJumpTo(index);
+
+    final Color bg = current
+        ? AppColors.mint
+        : done
+        ? AppColors.lightMint
+        : Colors.white;
+
+    final Color fg = current ? Colors.white : AppColors.navy;
+
+    return MouseRegion(
+      cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(11),
+        child: InkWell(
+          onTap: enabled ? () => _jumpTo(index) : null,
+          borderRadius: BorderRadius.circular(11),
+          child: Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(
+                color: current || done
                     ? AppColors.mint
-                    : Colors.transparent,
-                border: Border.all(
-                  color: selected
-                      ? AppColors.mint
-                      : AppColors.navy.withValues(alpha: 0.20),
-                  width: 1.5,
-                ),
-              ),
-              child: selected
-                  ? const Icon(
-                Icons.check_rounded,
-                color: Colors.white,
-                size: 14,
-              )
-                  : null,
-            ),
-
-            const SizedBox(width: 12),
-
-            Expanded(
-              child: Text(
-                text,
-                style: TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 12.5,
-                  fontWeight: selected
-                      ? FontWeight.w700
-                      : FontWeight.w500,
-                ),
+                    : AppColors.borderMint,
               ),
             ),
-          ],
+            child: Text(
+              '${index + 1}',
+              style: TextStyle(
+                color: enabled || current
+                    ? fg
+                    : AppColors.navy.withValues(alpha: 0.35),
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // QUESTION CARD
+  // ---------------------------------------------------------------------------
+
+  Widget _buildQuestionCard() {
+    final progress = (_currentQuestion + 1) / _questions.length;
+
+    return _card(
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(
+                'Question ${_currentQuestion + 1} of ${_questions.length}',
+                style: const TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.lightMint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '${(progress * 100).round()}%',
+                  style: const TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: 0, end: progress),
+              duration: const Duration(milliseconds: 250),
+              builder: (context, value, _) => LinearProgressIndicator(
+                value: value,
+                minHeight: 7,
+                backgroundColor: AppColors.lightMint,
+                valueColor: const AlwaysStoppedAnimation<Color>(
+                  AppColors.mint,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 26),
+          Text(
+            _questions[_currentQuestion],
+            style: const TextStyle(
+              color: AppColors.navy,
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              height: 1.3,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 22),
+          ...List.generate(
+            _options.length,
+                (index) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _buildAnswerOption(index: index, text: _options[index]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnswerOption({required int index, required String text}) {
+    final selected = _answers[_currentQuestion] == index;
+
+    return MouseRegion(
+      cursor: _isSaving ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: _isSaving ? null : () => _selectAnswer(index),
+          borderRadius: BorderRadius.circular(17),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              color: selected ? AppColors.lightMint : Colors.white,
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(
+                color: selected ? AppColors.mint : AppColors.borderMint,
+                width: selected ? 1.4 : 1,
+              ),
+            ),
+            child: Row(
+              children: [
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  width: 22,
+                  height: 22,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: selected ? AppColors.mint : Colors.transparent,
+                    border: Border.all(
+                      color: selected
+                          ? AppColors.mint
+                          : AppColors.navy.withValues(alpha: 0.20),
+                      width: 1.5,
+                    ),
+                  ),
+                  child: selected
+                      ? const Icon(
+                    Icons.check_rounded,
+                    color: Colors.white,
+                    size: 14,
+                  )
+                      : null,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 14,
+                      fontWeight:
+                      selected ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // INFO NOTE
+  // ---------------------------------------------------------------------------
+
   Widget _buildInfoNote() {
     return Container(
-      padding: const EdgeInsets.all(13),
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.lightMint,
-        borderRadius: BorderRadius.circular(15),
+        color: AppColors.lightMint.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: AppColors.borderMint.withValues(alpha: 0.7),
+        ),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -559,16 +1054,17 @@ class _StudentWellbeingScreenState
           const Icon(
             Icons.info_outline_rounded,
             color: AppColors.mint,
-            size: 17,
+            size: 19,
           ),
-          const SizedBox(width: 9),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'There are no right or wrong answers. Choose the option that best describes your experience.',
+              'There are no right or wrong answers. Choose the option that '
+                  'best describes your experience.',
               style: TextStyle(
-                color: AppColors.navy.withValues(alpha: 0.60),
-                fontSize: 10.5,
-                height: 1.4,
+                color: AppColors.navy.withValues(alpha: 0.72),
+                fontSize: 11.5,
+                height: 1.6,
               ),
             ),
           ),
@@ -577,102 +1073,128 @@ class _StudentWellbeingScreenState
     );
   }
 
-  Widget _buildBottomBar() {
-    final isFirst = _currentQuestion == 0;
-    final isLast =
-        _currentQuestion == _questions.length - 1;
+  // ---------------------------------------------------------------------------
+  // NAVIGATION BUTTONS
+  // ---------------------------------------------------------------------------
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        18,
-        12,
-        18,
-        14,
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          top: BorderSide(
-            color: AppColors.borderMint.withValues(
-              alpha: 0.7,
+  /// Back + Next/See Result row, shared by the desktop card and the mobile bar.
+  Widget _buildNavButtons() {
+    final isFirst = _currentQuestion == 0;
+    final isLast = _currentQuestion == _questions.length - 1;
+
+    return Row(
+      children: [
+        if (!isFirst) ...[
+          MouseRegion(
+            cursor: _isSaving
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
+            child: SizedBox(
+              width: 54,
+              height: 54,
+              child: OutlinedButton(
+                onPressed: _isSaving ? null : _previousQuestion,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.navy,
+                  backgroundColor: Colors.white,
+                  side: const BorderSide(color: AppColors.borderMint),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  padding: EdgeInsets.zero,
+                ),
+                child: const Icon(Icons.arrow_back_rounded, size: 20),
+              ),
             ),
           ),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: [
-            if (!isFirst)
-              SizedBox(
-                width: 48,
-                height: 48,
-                child: OutlinedButton(
-                  onPressed: _previousQuestion,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.navy,
-                    side: const BorderSide(
-                      color: AppColors.borderMint,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                    padding: EdgeInsets.zero,
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_rounded,
-                    size: 20,
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: MouseRegion(
+            cursor: _isSaving
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
+            child: SizedBox(
+              height: 54,
+              child: ElevatedButton(
+                onPressed: _isSaving ? null : _nextQuestion,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.mint,
+                  disabledBackgroundColor:
+                  AppColors.mint.withValues(alpha: 0.6),
+                  foregroundColor: Colors.white,
+                  disabledForegroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-              ),
-
-            if (!isFirst)
-              const SizedBox(width: 10),
-
-            Expanded(
-              child: SizedBox(
-                height: 48,
-                child: FilledButton(
-                  onPressed: _nextQuestion,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppColors.mint,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment:
-                    MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        _isSaving
-                            ? 'Saving Assessment...'
-                            : isLast
-                            ? 'See Result'
-                            : 'Next Question',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_isSaving)
+                      const SizedBox(
+                        width: 19,
+                        height: 19,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.2,
+                          color: Colors.white,
                         ),
                       ),
-                      const SizedBox(width: 7),
+                    if (_isSaving) const SizedBox(width: 12),
+                    Text(
+                      _isSaving
+                          ? 'Saving Assessment…'
+                          : isLast
+                          ? 'See Result'
+                          : 'Next Question',
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (!_isSaving) ...[
+                      const SizedBox(width: 8),
                       Icon(
-                        _isSaving
-                            ? Icons.hourglass_top_rounded
-                            : isLast
+                        isLast
                             ? Icons.check_rounded
                             : Icons.arrow_forward_rounded,
                         size: 18,
                       ),
                     ],
-                  ),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Pinned bottom action bar for mobile / tablet.
+  Widget _buildBottomBar(double hPad) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(
+            color: AppColors.borderMint.withValues(alpha: 0.7),
+          ),
+        ),
+      ),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 14),
+            child: _buildNavButtons(),
+          ),
         ),
       ),
     );
   }
 }
+
