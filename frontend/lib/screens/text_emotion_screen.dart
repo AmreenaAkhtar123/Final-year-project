@@ -1,4 +1,3 @@
-
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,22 +8,30 @@ import '../core/config/api_config.dart';
 import '../core/constants/app_colors.dart';
 import 'text_emotion_result_screen.dart';
 
+// Same responsive breakpoints as the other MindMate screens.
+const double _kTablet = 600;
+const double _kDesktop = 900;
+
 class TextEmotionScreen extends StatefulWidget {
   const TextEmotionScreen({super.key});
 
   @override
-  State<TextEmotionScreen> createState() =>
-      _TextEmotionScreenState();
+  State<TextEmotionScreen> createState() => _TextEmotionScreenState();
 }
 
 class _TextEmotionScreenState extends State<TextEmotionScreen> {
-  final TextEditingController _textController =
-  TextEditingController();
+  // ---------------------------------------------------------------------------
+  // STATE + LOGIC (unchanged)
+  // ---------------------------------------------------------------------------
+
+  final TextEditingController _textController = TextEditingController();
 
   static const int _maxCharacters = 2000;
 
   bool _isAnalyzing = false;
-  String? _errorMessage;
+
+  // Alert colors.
+  static const Color _errorColor = Color(0xFFC96F5C);
 
   final List<String> _suggestions = [
     'I feel happy and grateful today.',
@@ -39,22 +46,75 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
     super.dispose();
   }
 
+  // ---------------------------------------------------------------------------
+  // ALERT (same floating SnackBar style as the Sign Up screen)
+  // Success: mint background + white check-circle icon.
+  // Error: 0xFFC96F5C background + white error icon + matching 1px border.
+  // ---------------------------------------------------------------------------
+
+  void _showAlert(String message, {required bool isError}) {
+    if (!mounted) return;
+
+    final Color color = isError ? _errorColor : AppColors.mint;
+
+    // Keeps the alert a comfortable width on web / tablet.
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final double sideMargin =
+    screenWidth > 520 ? (screenWidth - 480) / 2 : 16;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              Icon(
+                isError
+                    ? Icons.error_outline_rounded
+                    : Icons.check_circle_rounded,
+                color: Colors.white,
+                size: 22,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  message,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: color,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: color, width: 1),
+          ),
+          margin: EdgeInsets.fromLTRB(sideMargin, 16, sideMargin, 16),
+          elevation: 4,
+          duration: Duration(seconds: isError ? 5 : 3),
+        ),
+      );
+  }
+
   Future<void> _analyzeEmotion() async {
     final text = _textController.text.trim();
 
     if (text.isEmpty) {
-      setState(() {
-        _errorMessage =
-        'Please write something before analyzing.';
-      });
+      _showAlert('Please write something before analyzing.', isError: true);
       return;
     }
 
     FocusScope.of(context).unfocus();
 
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+
     setState(() {
       _isAnalyzing = true;
-      _errorMessage = null;
     });
 
     try {
@@ -74,8 +134,7 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
 
       if (!mounted) return;
 
-      if (response.statusCode >= 200 &&
-          response.statusCode < 300) {
+      if (response.statusCode >= 200 && response.statusCode < 300) {
         final dynamic decoded = jsonDecode(response.body);
 
         if (decoded is! Map<String, dynamic>) {
@@ -85,11 +144,9 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
         }
 
         final dynamic rawEmotion =
-            decoded['predicted_emotion'] ??
-                decoded['emotion'];
+            decoded['predicted_emotion'] ?? decoded['emotion'];
 
-        if (rawEmotion == null ||
-            rawEmotion.toString().trim().isEmpty) {
+        if (rawEmotion == null || rawEmotion.toString().trim().isEmpty) {
           throw const FormatException(
             'No emotion prediction was returned by the server.',
           );
@@ -117,8 +174,7 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
         });
 
         // Show the result on a completely separate screen.
-        final bool? analyzeAnother =
-        await Navigator.push<bool>(
+        final bool? analyzeAnother = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
             builder: (_) => TextEmotionResultScreen(
@@ -130,46 +186,44 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
 
         if (!mounted) return;
 
-        // Clear the input only when the user chooses
-        // "Analyze Another Text".
+        // Clear the input only when the user chooses "Analyze Another Text".
         if (analyzeAnother == true) {
           _clearText();
+        } else {
+          _showAlert(
+            'Analysis complete. Your text is still here '
+                'if you want to edit it.',
+            isError: false,
+          );
         }
       } else {
-        var message =
-            'Unable to analyze your text. Please try again.';
+        var message = 'Unable to analyze your text. Please try again.';
 
         try {
           final dynamic decoded = jsonDecode(response.body);
 
           if (decoded is Map) {
-            message = (decoded['message'] ??
-                decoded['error'] ??
-                message)
-                .toString();
+            message =
+                (decoded['message'] ?? decoded['error'] ?? message).toString();
           }
         } catch (_) {
           // Keep the default error message.
         }
 
-        setState(() {
-          _errorMessage = message;
-        });
+        _showAlert(message, isError: true);
       }
     } on FormatException catch (e) {
       if (!mounted) return;
 
-      setState(() {
-        _errorMessage = e.message;
-      });
+      _showAlert(e.message, isError: true);
     } catch (_) {
       if (!mounted) return;
 
-      setState(() {
-        _errorMessage =
+      _showAlert(
         'Could not connect to the analysis service. '
-            'Please check your internet connection and backend.';
-      });
+            'Please check your internet connection and backend.',
+        isError: true,
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -185,46 +239,96 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
       _textController.selection = TextSelection.collapsed(
         offset: suggestion.length,
       );
-      _errorMessage = null;
     });
   }
 
   void _clearText() {
     setState(() {
       _textController.clear();
-      _errorMessage = null;
     });
   }
+
+  // ---------------------------------------------------------------------------
+  // BUILD
+  // ---------------------------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        centerTitle: false,
-        leadingWidth: 68,
-        leading: Padding(
-          padding: const EdgeInsets.only(
-            left: 16,
-            top: 8,
-            bottom: 8,
-          ),
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            final wide = w >= _kDesktop;
+            final medium = !wide && w >= _kTablet;
+
+            final hPad = wide
+                ? 40.0
+                : medium
+                ? 28.0
+                : 20.0;
+
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        hPad,
+                        wide ? 28 : 16,
+                        hPad,
+                        wide ? 16 : 12,
+                      ),
+                      child: _buildTopBar(wide: wide),
+                    ),
+                    Container(
+                      height: 1.5,
+                      margin: EdgeInsets.symmetric(horizontal: hPad),
+                      decoration: BoxDecoration(
+                        color: AppColors.mint.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Expanded(
+                      child: wide
+                          ? _buildWideBody(hPad)
+                          : _buildNarrowBody(hPad, medium),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // HEADER
+  // ---------------------------------------------------------------------------
+
+  Widget _buildTopBar({required bool wide}) {
+    return Row(
+      children: [
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
           child: Material(
             color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () => Navigator.pop(context),
+              onTap: () => Navigator.of(context).maybePop(),
+              borderRadius: BorderRadius.circular(14),
               child: Container(
-                alignment: Alignment.center,
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.borderMint,
-                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.borderMint),
                 ),
                 child: const Icon(
                   Icons.arrow_back_ios_new_rounded,
@@ -235,62 +339,282 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
             ),
           ),
         ),
-        title: const Text(
-          'Text Emotion',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontSize: 19,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      ),
-      body: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 30),
+        const SizedBox(width: 14),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(),
-              const SizedBox(height: 25),
-              _buildSectionHeading(
-                'Express yourself',
-                'Write naturally. There is no right or wrong way.',
+              const Text(
+                'Text Emotion',
+                style: TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
               ),
-              const SizedBox(height: 13),
-              _buildTextInput(),
-              const SizedBox(height: 20),
-              _buildSuggestions(),
-              const SizedBox(height: 24),
-              _buildAnalyzeButton(),
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 15),
-                _buildError(),
+              if (!wide) ...[
+                const SizedBox(height: 3),
+                Text(
+                  'Understand your feelings 💬',
+                  style: TextStyle(
+                    color: AppColors.navy.withValues(alpha: 0.5),
+                    fontSize: 12,
+                  ),
+                ),
               ],
-              const SizedBox(height: 24),
-              _buildPrivacyNote(),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+
+
+
+  // ---------------------------------------------------------------------------
+  // LAYOUTS
+  // ---------------------------------------------------------------------------
+
+  /// Desktop: fixed left info panel + independently scrolling right workspace.
+  Widget _buildWideBody(double hPad) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 420 + hPad,
+          child: ScrollConfiguration(
+            behavior:
+            ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(hPad, 6, 22, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildIntro(wide: true),
+                  const SizedBox(height: 26),
+                  _buildHeroCard(),
+                  const SizedBox(height: 18),
+                  _buildPrivacyNote(),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ScrollConfiguration(
+            behavior:
+            ScrollConfiguration.of(context).copyWith(scrollbars: false),
+            child: SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(6, 6, hPad, 40),
+              child: _buildWorkspace(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Mobile / tablet: single scrolling column.
+  Widget _buildNarrowBody(double hPad, bool medium) {
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.fromLTRB(hPad, 4, hPad, 36),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildIntro(wide: false),
+                const SizedBox(height: 20),
+                _buildHeroCard(),
+                const SizedBox(height: 18),
+                _buildWorkspace(),
+                const SizedBox(height: 18),
+                _buildPrivacyNote(),
+              ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildHeader() {
+  /// Input card, suggestions, analyze button and error — shared by both layouts.
+  Widget _buildWorkspace() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildTextInput(),
+        const SizedBox(height: 18),
+        _buildSuggestions(),
+        const SizedBox(height: 18),
+        _buildAnalyzeButton(),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // SHARED BUILDING BLOCKS
+  // ---------------------------------------------------------------------------
+
+  Widget _card({
+    required Widget child,
+    EdgeInsets? padding,
+    Color? borderColor,
+  }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: padding ?? const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: borderColor ?? AppColors.borderMint,
+          width: borderColor != null ? 1.4 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.03),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _cardHeader(
+      IconData icon,
+      String title,
+      String subtitle, {
+        Widget? trailing,
+      }) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: AppColors.lightMint,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(icon, color: AppColors.mint, size: 20),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: AppColors.navy.withValues(alpha: 0.55),
+                  fontSize: 12.5,
+                  height: 1.4,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (trailing != null) ...[
+          const SizedBox(width: 10),
+          trailing,
+        ],
+      ],
+    );
+  }
+
+  Widget _valueChip(String text, {bool active = true}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: active ? AppColors.mint : AppColors.lightMint,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: active ? Colors.white : AppColors.navy,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // INTRO
+  // ---------------------------------------------------------------------------
+
+  Widget _buildIntro({required bool wide}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          wide ? 'Understand your\nemotions.' : 'Understand your emotions.',
+          style: TextStyle(
+            color: AppColors.navy,
+            fontSize: wide ? 34 : 27,
+            height: 1.12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'Write what is on your mind and explore the feelings '
+              'expressed in your words.',
+          style: TextStyle(
+            color: AppColors.navy.withValues(alpha: 0.6),
+            fontSize: 14,
+            height: 1.5,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // HERO CARD (dark gradient, same style as the Journey Score card)
+  // ---------------------------------------------------------------------------
+
+  Widget _buildHeroCard() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            Color(0xFFEFF7F3),
-            Color(0xFFE2F0E8),
-          ],
+          colors: [AppColors.navy, Color(0xFF29495A)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: AppColors.borderMint),
+        borderRadius: BorderRadius.circular(26),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.16),
+            blurRadius: 26,
+            offset: const Offset(0, 12),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -301,40 +625,40 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
                 width: 52,
                 height: 52,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Colors.white.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.12),
+                  ),
                 ),
                 child: const Icon(
                   Icons.chat_bubble_outline_rounded,
-                  color: AppColors.navy,
-                  size: 27,
+                  color: AppColors.mint,
+                  size: 26,
                 ),
               ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 11,
-                  vertical: 7,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.8),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 14,
-                      color: AppColors.mint,
-                    ),
-                    SizedBox(width: 5),
                     Text(
-                      'AI-powered',
+                      'YOUR WORDS',
                       style: TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                        color: AppColors.mint,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.4,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Emotion check-in',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 21,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
                       ),
                     ),
                   ],
@@ -342,228 +666,169 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          const Text(
-            'Understand your emotions',
-            style: TextStyle(
-              color: AppColors.navy,
-              fontSize: 21,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.4,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
           Text(
-            'Explore the feelings expressed in your words '
-                'and take a moment to check in with yourself.',
+            'Take a moment to check in with yourself. Your text is '
+                'analyzed to estimate the main emotion it expresses.',
             style: TextStyle(
-              color: AppColors.navy.withOpacity(0.72),
-              fontSize: 12,
-              height: 1.65,
+              color: Colors.white.withValues(alpha: 0.65),
+              fontSize: 12.5,
+              height: 1.5,
             ),
           ),
-          const SizedBox(height: 17),
-          Row(
-            children: [
-              _headerFeature(Icons.edit_note_rounded, 'Write'),
-              const SizedBox(width: 18),
-              _headerFeature(
-                Icons.psychology_alt_rounded,
-                'Explore',
-              ),
-              const SizedBox(width: 18),
-              _headerFeature(
-                Icons.favorite_border_rounded,
-                'Reflect',
-              ),
-            ],
+          const SizedBox(height: 18),
+          _heroStep(Icons.edit_note_rounded, 'Write',
+              'Share your thoughts in your own words.'),
+          const SizedBox(height: 10),
+          _heroStep(Icons.psychology_alt_rounded, 'Explore',
+              'See the emotion detected in your text.'),
+          const SizedBox(height: 10),
+          _heroStep(Icons.favorite_border_rounded, 'Reflect',
+              'Use the result as a prompt to reflect.'),
+        ],
+      ),
+    );
+  }
+
+  Widget _heroStep(IconData icon, String title, String description) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.mint, size: 20),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  description,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    fontSize: 11.5,
+                    height: 1.35,
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _headerFeature(IconData icon, String label) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, color: AppColors.navy, size: 16),
-        const SizedBox(width: 5),
-        Text(
-          label,
-          style: const TextStyle(
-            color: AppColors.navy,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSectionHeading(
-      String title,
-      String subtitle,
-      ) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            color: AppColors.navy,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          subtitle,
-          style: TextStyle(
-            color: AppColors.navy.withOpacity(0.6),
-            fontSize: 11,
-            height: 1.5,
-          ),
-        ),
-      ],
-    );
-  }
+  // ---------------------------------------------------------------------------
+  // TEXT INPUT
+  // ---------------------------------------------------------------------------
 
   Widget _buildTextInput() {
     final characterCount = _textController.text.length;
+    final nearLimit = characterCount >= _maxCharacters * 0.9;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderMint),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.navy.withOpacity(0.035),
-            blurRadius: 15,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
+    return _card(
+      padding: EdgeInsets.zero,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 15, 12, 0),
-            child: Row(
-              children: [
-                const Icon(
-                  Icons.notes_rounded,
-                  color: AppColors.mint,
-                  size: 19,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    'Your thoughts',
+            padding: const EdgeInsets.fromLTRB(20, 20, 14, 0),
+            child: _cardHeader(
+              Icons.notes_rounded,
+              'Express yourself',
+              'Write naturally. There is no right or wrong way.',
+              trailing: characterCount > 0
+                  ? MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: TextButton(
+                  onPressed: _isAnalyzing ? null : _clearText,
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppColors.mint,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  child: const Text(
+                    'Clear',
                     style: TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
-                if (characterCount > 0)
-                  TextButton(
-                    onPressed: _clearText,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.mint,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      minimumSize: Size.zero,
-                      tapTargetSize:
-                      MaterialTapTargetSize.shrinkWrap,
-                    ),
-                    child: const Text(
-                      'Clear',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-              ],
+              )
+                  : null,
             ),
           ),
+          const SizedBox(height: 6),
           TextField(
             controller: _textController,
-            minLines: 5,
-            maxLines: 7,
+            enabled: !_isAnalyzing,
+            minLines: 6,
+            maxLines: 10,
             maxLength: _maxCharacters,
-            maxLengthEnforcement:
-            MaxLengthEnforcement.enforced,
+            maxLengthEnforcement: MaxLengthEnforcement.enforced,
             textCapitalization: TextCapitalization.sentences,
             textDirection: TextDirection.ltr,
             textAlign: TextAlign.left,
+            cursorColor: AppColors.mint,
             style: const TextStyle(
               color: AppColors.navy,
-              fontSize: 13,
+              fontSize: 14,
               height: 1.7,
             ),
             decoration: InputDecoration(
-              hintText:
-              'What has been on your mind lately?\n\n'
+              hintText: 'What has been on your mind lately?\n\n'
                   'Write about your day, your feelings, '
                   'or something you are working through...',
               hintStyle: TextStyle(
-                color: AppColors.navy.withOpacity(0.42),
-                fontSize: 12,
+                color: AppColors.navy.withValues(alpha: 0.4),
+                fontSize: 13.5,
                 height: 1.7,
               ),
-              contentPadding: const EdgeInsets.fromLTRB(
-                16, 14, 16, 12,
-              ),
+              contentPadding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
               border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              disabledBorder: InputBorder.none,
               counterText: '',
             ),
-            onChanged: (_) {
-              setState(() {
-                _errorMessage = null;
-              });
-            },
+            onChanged: (_) => setState(() {}),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 11,
-            ),
-            decoration: const BoxDecoration(
-              border: Border(
-                top: BorderSide(
-                  color: Color(0xFFF0F4F2),
-                ),
-              ),
-            ),
+            margin: const EdgeInsets.symmetric(horizontal: 20),
+            height: 1,
+            color: AppColors.borderMint.withValues(alpha: 0.65),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
             child: Row(
               children: [
-                Icon(
-                  Icons.edit_outlined,
-                  color: AppColors.navy.withOpacity(0.5),
-                  size: 15,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'English',
-                    style: TextStyle(
-                      color: AppColors.navy.withOpacity(0.65),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                _valueChip('English', active: false),
+                const Spacer(),
                 Text(
                   '$characterCount / $_maxCharacters',
                   style: TextStyle(
-                    color: AppColors.navy.withOpacity(0.5),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
+                    color: nearLimit
+                        ? const Color(0xFFB85445)
+                        : AppColors.navy.withValues(alpha: 0.5),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -574,193 +839,164 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
     );
   }
 
+  // ---------------------------------------------------------------------------
+  // SUGGESTIONS
+  // ---------------------------------------------------------------------------
+
   Widget _buildSuggestions() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Row(
-          children: [
-            Icon(
-              Icons.lightbulb_outline_rounded,
-              color: AppColors.mint,
-              size: 18,
-            ),
-            SizedBox(width: 7),
-            Text(
-              'Not sure where to start?',
-              style: TextStyle(
-                color: AppColors.navy,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 11),
-        ..._suggestions.map((suggestion) {
-          return Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(13),
-              child: InkWell(
-                onTap: _isAnalyzing
-                    ? null
-                    : () => _useSuggestion(suggestion),
-                borderRadius: BorderRadius.circular(13),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(
-                      color: AppColors.borderMint,
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.add_circle_outline_rounded,
-                        color: AppColors.mint,
-                        size: 18,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          suggestion,
-                          style: const TextStyle(
-                            color: AppColors.navy,
-                            fontSize: 11,
-                            height: 1.4,
-                          ),
-                        ),
-                      ),
-                      Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        color: AppColors.navy.withOpacity(0.4),
-                        size: 13,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          );
-        }),
-      ],
-    );
-  }
-
-  Widget _buildAnalyzeButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 54,
-      child: ElevatedButton(
-        onPressed: _isAnalyzing ? null : _analyzeEmotion,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.navy,
-          disabledBackgroundColor:
-          AppColors.navy.withOpacity(0.55),
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
-        ),
-        child: _isAnalyzing
-            ? const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 19,
-              height: 19,
-              child: CircularProgressIndicator(
-                strokeWidth: 2,
-                color: Colors.white,
-              ),
-            ),
-            SizedBox(width: 11),
-            Text(
-              'Analyzing your words...',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        )
-            : const Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.auto_awesome_rounded,
-              size: 19,
-            ),
-            SizedBox(width: 9),
-            Text(
-              'Analyze My Emotions',
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            SizedBox(width: 8),
-            Icon(
-              Icons.arrow_forward_rounded,
-              size: 18,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildError() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF2EF),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFF0D2CC),
-        ),
-      ),
-      child: Row(
+    return _card(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: Color(0xFFB85445),
-            size: 20,
+          _cardHeader(
+            Icons.lightbulb_outline_rounded,
+            'Not sure where to start?',
+            'Tap a prompt to use it as a starting point.',
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              _errorMessage!,
-              style: const TextStyle(
-                color: Color(0xFF9B4338),
-                fontSize: 12,
-                height: 1.5,
-              ),
-            ),
-          ),
+          const SizedBox(height: 14),
+          ..._suggestions.map(_buildSuggestionTile),
         ],
       ),
     );
   }
 
+  Widget _buildSuggestionTile(String suggestion) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: MouseRegion(
+        cursor: _isAnalyzing
+            ? SystemMouseCursors.basic
+            : SystemMouseCursors.click,
+        child: Material(
+          color: AppColors.lightMint.withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(15),
+          child: InkWell(
+            onTap: _isAnalyzing ? null : () => _useSuggestion(suggestion),
+            borderRadius: BorderRadius.circular(15),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(15),
+                border: Border.all(
+                  color: AppColors.borderMint.withValues(alpha: 0.8),
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.add_circle_outline_rounded,
+                    color: AppColors.mint,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Text(
+                      suggestion,
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: AppColors.navy.withValues(alpha: 0.35),
+                    size: 13,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // ANALYZE BUTTON
+  // ---------------------------------------------------------------------------
+
+  Widget _buildAnalyzeButton() {
+    return MouseRegion(
+      cursor:
+      _isAnalyzing ? SystemMouseCursors.basic : SystemMouseCursors.click,
+      child: SizedBox(
+        width: double.infinity,
+        height: 54,
+        child: ElevatedButton(
+          onPressed: _isAnalyzing ? null : _analyzeEmotion,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.mint,
+            disabledBackgroundColor: AppColors.mint.withValues(alpha: 0.6),
+            foregroundColor: Colors.white,
+            disabledForegroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          child: _isAnalyzing
+              ? const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 19,
+                height: 19,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: Colors.white,
+                ),
+              ),
+              SizedBox(width: 12),
+              Text(
+                'Analyzing your words…',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          )
+              : const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 19),
+              SizedBox(width: 9),
+              Text(
+                'Analyze My Emotions',
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              SizedBox(width: 8),
+              Icon(Icons.arrow_forward_rounded, size: 18),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // ERROR + PRIVACY
+  // ---------------------------------------------------------------------------
+
+  /// Success: mint background + white check-circle icon.
+  /// Error: 0xFFC96F5C background + white error icon + matching 1px border.
   Widget _buildPrivacyNote() {
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.lightMint,
+        color: AppColors.lightMint.withValues(alpha: 0.6),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: AppColors.borderMint.withOpacity(0.7),
+          color: AppColors.borderMint.withValues(alpha: 0.7),
         ),
       ),
       child: Row(
@@ -768,18 +1004,18 @@ class _TextEmotionScreenState extends State<TextEmotionScreen> {
         children: [
           const Icon(
             Icons.shield_outlined,
-            color: AppColors.navy,
-            size: 20,
+            color: AppColors.mint,
+            size: 19,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Your feelings are personal. Share only what you '
-                  'feel comfortable submitting. Your result is an '
-                  'AI-generated estimate, not a mental-health diagnosis.',
+              'Your feelings are personal. Share only what you feel '
+                  'comfortable submitting. Your result is an AI-generated '
+                  'estimate, not a mental-health diagnosis.',
               style: TextStyle(
-                color: AppColors.navy.withOpacity(0.72),
-                fontSize: 10,
+                color: AppColors.navy.withValues(alpha: 0.72),
+                fontSize: 11.5,
                 height: 1.6,
               ),
             ),
