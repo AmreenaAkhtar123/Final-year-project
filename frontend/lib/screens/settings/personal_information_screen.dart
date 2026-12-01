@@ -12,6 +12,13 @@ import '../../core/services/profile_image_service.dart';
 
 
 
+class _PersonalInfoBp {
+  static const double tablet = 720;
+  static const double desktop = 1080;
+  static const double maxWidth = 1120;
+  static const double narrowMaxWidth = 820;
+}
+
 class PersonalInformationScreen extends StatefulWidget {
   const PersonalInformationScreen({super.key});
 
@@ -63,6 +70,7 @@ class _PersonalInformationScreenState
   bool _isSaving = false;
   bool _isLoadingProfile = true;
   bool _hasChanges = false;
+  bool _isDesktop = false;
 
   // ===========================================================================
   // OPTIONS
@@ -520,51 +528,7 @@ class _PersonalInformationScreenState
   }
 
   void _showPhotoError(String message) {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return SafeArea(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
-            decoration: const BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(24),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFCEEEE),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.info_outline_rounded,
-                    color: Color(0xFFB85C5C),
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    message,
-                    style: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 13,
-                      height: 1.4,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    _showProfileMessage(message, isSuccess: false);
   }
 
   // ===========================================================================
@@ -692,10 +656,9 @@ class _PersonalInformationScreenState
           _isSaving = false;
         });
 
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Failed to update your personal information.'),
-          ),
+        _showProfileMessage(
+          'Failed to update your personal information.',
+          isSuccess: false,
         );
       }
     } catch (error) {
@@ -705,14 +668,68 @@ class _PersonalInformationScreenState
         _isSaving = false;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Unable to save your information. Please try again.',
+      _showProfileMessage(
+        'Unable to save your information. Please try again.',
+        isSuccess: false,
+      );
+    }
+  }
+
+  void _showProfileMessage(
+      String message, {
+        required bool isSuccess,
+      }) {
+    const Color errorColor = Color(0xFFC96F5C);
+    final Color backgroundColor = isSuccess ? AppColors.mint : errorColor;
+    final IconData messageIcon = isSuccess
+        ? Icons.check_circle_rounded
+        : Icons.error_rounded;
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          duration: const Duration(seconds: 4),
+          content: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: isSuccess ? AppColors.mint : errorColor,
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: backgroundColor.withValues(alpha: 0.18),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                Icon(messageIcon, color: Colors.white, size: 21),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Text(
+                    message,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      height: 1.35,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       );
-    }
   }
 
   void _showSaveSuccess() {
@@ -734,19 +751,16 @@ class _PersonalInformationScreenState
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    color: AppColors.lightMint,
+                  width: 56,
+                  height: 56,
+                  decoration: const BoxDecoration(
+                    color: AppColors.mint,
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.borderMint,
-                    ),
                   ),
                   child: const Icon(
-                    Icons.check_rounded,
-                    color: AppColors.mint,
-                    size: 28,
+                    Icons.check_circle_rounded,
+                    color: Colors.white,
+                    size: 31,
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -775,7 +789,7 @@ class _PersonalInformationScreenState
                   child: ElevatedButton(
                     onPressed: () => Navigator.pop(context),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.navy,
+                      backgroundColor: AppColors.mint,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
@@ -808,72 +822,111 @@ class _PersonalInformationScreenState
     return Scaffold(
       backgroundColor: AppColors.background,
       body: SafeArea(
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  20,
-                  18,
-                  20,
-                  32,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final double width = constraints.maxWidth;
+            final bool isDesktop = width >= _PersonalInfoBp.desktop;
+            _isDesktop = isDesktop;
+            final double contentMaxWidth = isDesktop
+                ? _PersonalInfoBp.maxWidth
+                : _PersonalInfoBp.narrowMaxWidth;
+            final double horizontalPadding =
+            width >= _PersonalInfoBp.tablet ? 32 : 20;
+
+            return Column(
+              children: [
+                _buildResponsiveHeader(
+                  maxWidth: contentMaxWidth,
+                  horizontalPadding: horizontalPadding,
+                  isDesktop: isDesktop,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildTopBar(),
-
-                    const SizedBox(height: 22),
-
-                    _buildProfileOverview(),
-
-                    const SizedBox(height: 28),
-
-                    _buildSectionHeader(
-                      'Basic Information',
-                      'Keep your core account details up to date',
+                Expanded(
+                  child: ScrollConfiguration(
+                    behavior: const ScrollBehavior().copyWith(scrollbars: false),
+                    child: SingleChildScrollView(
+                      physics: const BouncingScrollPhysics(),
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: contentMaxWidth),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              horizontalPadding, 24, horizontalPadding, 44,
+                            ),
+                            child: isDesktop
+                                ? _buildDesktopContent()
+                                : _buildStackedContent(),
+                          ),
+                        ),
+                      ),
                     ),
-
-                    const SizedBox(height: 12),
-
-                    _buildBasicInformationCard(),
-
-                    const SizedBox(height: 28),
-
-                    _buildSectionHeader(
-                      'About You',
-                      'Optional details that help personalize MindMate',
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    _buildAboutYouCard(),
-
-                    const SizedBox(height: 28),
-
-                    _buildSectionHeader(
-                      'Education & Lifestyle',
-                      'Tell MindMate a little about your daily context',
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    _buildEducationCard(),
-
-                    const SizedBox(height: 24),
-
-                    _buildPrivacyCard(),
-
-                    const SizedBox(height: 22),
-
-                    _buildSaveButton(),
-
-                    const SizedBox(height: 18),
-
-                    _buildLocalDataNote(),
-                  ],
+                  ),
                 ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+
+  Widget _buildResponsiveHeader({
+    required double maxWidth,
+    required double horizontalPadding,
+    required bool isDesktop,
+  }) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1200),
+        child: Column(
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                14,
+                horizontalPadding,
+                14,
+              ),
+              child: Row(
+                children: [
+                  _buildResponsiveBackButton(),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Personal Information',
+                          style: TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Manage your personal profile',
+                          style: TextStyle(
+                            color: Colors.black54,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              height: 1.5,
+              margin: EdgeInsets.symmetric(
+                horizontal: horizontalPadding,
+              ),
+              decoration: BoxDecoration(
+                color: AppColors.mint.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(2),
               ),
             ),
           ],
@@ -882,85 +935,118 @@ class _PersonalInformationScreenState
     );
   }
 
-  // ===========================================================================
-  // TOP BAR
-  // ===========================================================================
 
-  Widget _buildTopBar() {
-    return Row(
-      children: [
-        Material(
-          color: Colors.transparent,
+  Widget _buildResponsiveBackButton() {
+    return Tooltip(
+      message: 'Go back',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
           child: InkWell(
             onTap: () => Navigator.pop(context),
             borderRadius: BorderRadius.circular(14),
             child: Container(
-              width: 44,
-              height: 44,
+              width: 44, height: 44,
               decoration: BoxDecoration(
-                color: Colors.white,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: AppColors.borderMint,
-                ),
+                border: Border.all(color: AppColors.borderMint),
                 boxShadow: [
                   BoxShadow(
                     color: AppColors.navy.withValues(alpha: 0.04),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
+                    blurRadius: 12, offset: const Offset(0, 4),
                   ),
                 ],
               ),
+              alignment: Alignment.center,
               child: const Icon(
-                Icons.arrow_back_rounded,
-                color: AppColors.navy,
-                size: 21,
+                Icons.arrow_back_ios_new_rounded,
+                color: AppColors.navy, size: 18,
               ),
             ),
           ),
         ),
-        const SizedBox(width: 14),
-        const Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      ),
+    );
+  }
+
+  Widget _buildStackedContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildProfileOverview(),
+        const SizedBox(height: 28),
+        _buildSectionHeader('Basic Information', 'Keep your core account details up to date'),
+        const SizedBox(height: 12),
+        _buildBasicInformationCard(),
+        const SizedBox(height: 28),
+        _buildSectionHeader('About You', 'Optional details that help personalize MindMate'),
+        const SizedBox(height: 12),
+        _buildAboutYouCard(),
+        const SizedBox(height: 28),
+        _buildSectionHeader('Education & Lifestyle', 'Tell MindMate a little about your daily context'),
+        const SizedBox(height: 12),
+        _buildEducationCard(),
+        const SizedBox(height: 24),
+        _buildPrivacyCard(),
+        const SizedBox(height: 22),
+        _buildSaveButton(),
+        const SizedBox(height: 18),
+        _buildLocalDataNote(),
+      ],
+    );
+  }
+
+  Widget _buildDesktopContent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildProfileOverview(),
+        const SizedBox(height: 30),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Personal Information',
-                style: TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.5,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSectionHeader('Basic Information', 'Keep your core account details up to date'),
+                    const SizedBox(height: 12),
+                    Expanded(child: _buildBasicInformationCard()),
+                  ],
                 ),
               ),
-              SizedBox(height: 4),
-              Text(
-                'Manage your personal profile',
-                style: TextStyle(
-                  color: Colors.black54,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w500,
+              const SizedBox(width: 24),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildSectionHeader('About You', 'Optional details that help personalize MindMate'),
+                    const SizedBox(height: 12),
+                    _buildAboutYouCard(),
+                    const SizedBox(height: 26),
+                    _buildSectionHeader('Education & Lifestyle', 'Tell MindMate a little about your daily context'),
+                    const SizedBox(height: 12),
+                    _buildEducationCard(),
+                    const SizedBox(height: 20),
+                    _buildPrivacyCard(),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-        Container(
-          width: 42,
-          height: 42,
-          padding: const EdgeInsets.all(7),
-          decoration: BoxDecoration(
-            color: AppColors.lightMint,
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: AppColors.borderMint,
-            ),
-          ),
-          child: Image.asset(
-            'assets/images/logo1.png',
-            fit: BoxFit.contain,
+        const SizedBox(height: 28),
+        Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: _buildSaveButton(),
           ),
         ),
+        const SizedBox(height: 18),
+        _buildLocalDataNote(),
       ],
     );
   }
@@ -970,91 +1056,70 @@ class _PersonalInformationScreenState
   // ===========================================================================
 
   Widget _buildProfileOverview() {
+    final bool desktop = _isDesktop;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(desktop ? 28 : 20),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            AppColors.navy,
-            Color(0xFF29495A),
-          ],
+          colors: [AppColors.navy, Color(0xFF243E4D)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
-            color: AppColors.navy.withValues(alpha: 0.13),
-            blurRadius: 22,
-            offset: const Offset(0, 10),
+            color: AppColors.navy.withValues(alpha: 0.10),
+            blurRadius: 20, offset: const Offset(0, 8),
           ),
         ],
       ),
       child: Row(
         children: [
           _buildAvatar(
-            size: 70,
+            size: desktop ? 92 : 72,
             showEditBadge: true,
             onTap: _showProfilePhotoOptions,
             borderWidth: 2.5,
           ),
-          const SizedBox(width: 16),
+          SizedBox(width: desktop ? 22 : 16),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _nameController.text.trim().isEmpty
-                      ? 'Your Name'
-                      : _nameController.text.trim(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
+                  _nameController.text.trim().isEmpty ? 'Your Name' : _nameController.text.trim(),
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white, fontSize: desktop ? 23 : 19,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 5),
                 Text(
                   _emailController.text.trim(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.68),
-                    fontSize: 11.5,
+                    color: Colors.white.withValues(alpha: 0.70),
+                    fontSize: desktop ? 13 : 11.5,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 13),
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.10),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.12),
-                    ),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.verified_outlined,
-                        color: Color(0xFF9ED7BC),
-                        size: 13,
-                      ),
-                      SizedBox(width: 5),
+                      Icon(Icons.verified_outlined, color: Color(0xFF9ED7BC), size: 14),
+                      SizedBox(width: 6),
                       Text(
                         'MindMate Member',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -1062,6 +1127,10 @@ class _PersonalInformationScreenState
               ],
             ),
           ),
+          if (desktop) ...[
+            const SizedBox(width: 20),
+            const Icon(Icons.shield_outlined, color: Color(0xFF9ED7BC), size: 34),
+          ],
         ],
       ),
     );
@@ -1357,24 +1426,19 @@ class _PersonalInformationScreenState
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.all(_isDesktop ? 20 : 16),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: AppColors.borderMint,
-        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderMint),
         boxShadow: [
           BoxShadow(
             color: AppColors.navy.withValues(alpha: 0.035),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
+            blurRadius: 16, offset: const Offset(0, 6),
           ),
         ],
       ),
-      child: Column(
-        children: children,
-      ),
+      child: Column(children: children),
     );
   }
 
@@ -1922,12 +1986,12 @@ class _PersonalInformationScreenState
       child: ElevatedButton(
         onPressed: enabled ? _saveChanges : null,
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.navy,
+          backgroundColor: AppColors.mint,
           disabledBackgroundColor: AppColors.borderMint,
           foregroundColor: Colors.white,
           disabledForegroundColor: AppColors.navy.withValues(alpha: 0.35),
           elevation: enabled ? 4 : 0,
-          shadowColor: AppColors.navy.withValues(alpha: 0.15),
+          shadowColor: AppColors.mint.withValues(alpha: 0.24),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(17),
           ),
