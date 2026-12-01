@@ -2,6 +2,28 @@ import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
 
+// Same breakpoints as the other redesigned screens.
+const double _kTablet = 600;
+const double _kDesktop = 900;
+
+const Color _kMuted = Color(0xFF71808A);
+const Color _kNavyLight = Color(0xFF29495A);
+const int _kTotalSteps = 5;
+
+class _Option {
+  final String emoji;
+  final String title;
+  final String subtitle;
+  final Color? color;
+
+  const _Option({
+    required this.emoji,
+    required this.title,
+    this.subtitle = '',
+    this.color,
+  });
+}
+
 class ThoughtResetScreen extends StatefulWidget {
   const ThoughtResetScreen({super.key});
 
@@ -16,11 +38,8 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   String? _selectedPerspective;
   String? _selectedNextStep;
 
-  final TextEditingController _botheringController =
-  TextEditingController();
-
-  final TextEditingController _thoughtController =
-  TextEditingController();
+  final TextEditingController _botheringController = TextEditingController();
+  final TextEditingController _thoughtController = TextEditingController();
 
   String? _feelingError;
   String? _botheringError;
@@ -30,93 +49,85 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
 
   bool _isCompleted = false;
 
-  final List<Map<String, dynamic>> _feelings = [
-    {
-      'emoji': '😰',
-      'title': 'Worried',
-      'color': const Color(0xFFFFF4E5),
-    },
-    {
-      'emoji': '😔',
-      'title': 'Feeling low',
-      'color': const Color(0xFFF0EEFF),
-    },
-    {
-      'emoji': '😤',
-      'title': 'Frustrated',
-      'color': const Color(0xFFFFEEEE),
-    },
-    {
-      'emoji': '😵',
-      'title': 'Overwhelmed',
-      'color': const Color(0xFFEFF7F3),
-    },
-    {
-      'emoji': '🧠',
-      'title': 'Can’t stop thinking',
-      'color': const Color(0xFFEAF3FF),
-    },
-    {
-      'emoji': '🤷',
-      'title': 'Not sure',
-      'color': const Color(0xFFF5F5F5),
-    },
+  static const List<String> _stepNames = [
+    'How you feel',
+    'What is bothering you',
+    'Your thought',
+    'A new perspective',
+    'Your next step',
   ];
 
-  final List<Map<String, dynamic>> _perspectives = [
-    {
-      'emoji': '🌱',
-      'title': 'Maybe this is temporary',
-      'subtitle': 'This moment does not define everything.',
-    },
-    {
-      'emoji': '🧩',
-      'title': 'Maybe I don’t have the full picture',
-      'subtitle': 'There may be things I cannot see yet.',
-    },
-    {
-      'emoji': '🪜',
-      'title': 'Maybe I only need the next step',
-      'subtitle': 'I do not have to solve everything now.',
-    },
-    {
-      'emoji': '💚',
-      'title': 'Maybe I need to be kinder to myself',
-      'subtitle': 'I can respond to myself with patience.',
-    },
-    {
-      'emoji': '🤷',
-      'title': 'Help me choose',
-      'subtitle': 'I am not sure what perspective I need.',
-    },
+  static const List<_Option> _feelings = [
+    _Option(emoji: '😰', title: 'Worried', color: Color(0xFFFFF4E5)),
+    _Option(emoji: '😔', title: 'Feeling low', color: Color(0xFFF0EEFF)),
+    _Option(emoji: '😤', title: 'Frustrated', color: Color(0xFFFFEEEE)),
+    _Option(emoji: '😵', title: 'Overwhelmed', color: Color(0xFFEFF7F3)),
+    _Option(
+        emoji: '🧠', title: 'Can’t stop thinking', color: Color(0xFFEAF3FF)),
+    _Option(emoji: '🤷', title: 'Not sure', color: Color(0xFFF5F5F5)),
   ];
 
-  final List<Map<String, dynamic>> _nextSteps = [
-    {
-      'emoji': '🫁',
-      'title': 'Calm down',
-      'subtitle': 'Take a short breathing or grounding pause.',
-    },
-    {
-      'emoji': '📚',
-      'title': 'Do one small task',
-      'subtitle': 'Focus only on one manageable thing.',
-    },
-    {
-      'emoji': '🚶',
-      'title': 'Take a break',
-      'subtitle': 'Step away and give your mind some space.',
-    },
-    {
-      'emoji': '💬',
-      'title': 'Talk to someone',
-      'subtitle': 'Reach out to someone you trust.',
-    },
-    {
-      'emoji': '📝',
-      'title': 'Keep reflecting',
-      'subtitle': 'Spend a little more time understanding this feeling.',
-    },
+  static const List<_Option> _perspectives = [
+    _Option(
+      emoji: '🌱',
+      title: 'Maybe this is temporary',
+      subtitle: 'This moment does not define everything.',
+    ),
+    _Option(
+      emoji: '🧩',
+      title: 'Maybe I don’t have the full picture',
+      subtitle: 'There may be things I cannot see yet.',
+    ),
+    _Option(
+      emoji: '🪜',
+      title: 'Maybe I only need the next step',
+      subtitle: 'I do not have to solve everything now.',
+    ),
+    _Option(
+      emoji: '💚',
+      title: 'Maybe I need to be kinder to myself',
+      subtitle: 'I can respond to myself with patience.',
+    ),
+    _Option(
+      emoji: '🤷',
+      title: 'Help me choose',
+      subtitle: 'I am not sure what perspective I need.',
+    ),
+  ];
+
+  static const List<_Option> _nextSteps = [
+    _Option(
+      emoji: '🫁',
+      title: 'Calm down',
+      subtitle: 'Take a short breathing or grounding pause.',
+    ),
+    _Option(
+      emoji: '📚',
+      title: 'Do one small task',
+      subtitle: 'Focus only on one manageable thing.',
+    ),
+    _Option(
+      emoji: '🚶',
+      title: 'Take a break',
+      subtitle: 'Step away and give your mind some space.',
+    ),
+    _Option(
+      emoji: '💬',
+      title: 'Talk to someone',
+      subtitle: 'Reach out to someone you trust.',
+    ),
+    _Option(
+      emoji: '📝',
+      title: 'Keep reflecting',
+      subtitle: 'Spend a little more time understanding this feeling.',
+    ),
+  ];
+
+  static const List<String> _starters = [
+    'I’m worried that...',
+    'I keep thinking...',
+    'What if...',
+    'I feel like...',
   ];
 
   @override
@@ -126,87 +137,68 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     super.dispose();
   }
 
-  void _clearFeelingError() {
-    if (_feelingError != null) {
-      setState(() {
-        _feelingError = null;
-      });
-    }
-  }
+  // ==========================================================
+  // LOGIC
+  // ==========================================================
 
-  void _clearBotheringError() {
-    if (_botheringError != null) {
-      setState(() {
-        _botheringError = null;
-      });
+  bool _stepDone(int i) {
+    switch (i) {
+      case 0:
+        return _selectedFeeling != null;
+      case 1:
+        return _botheringController.text.trim().isNotEmpty;
+      case 2:
+        return _thoughtController.text.trim().isNotEmpty;
+      case 3:
+        return _selectedPerspective != null;
+      case 4:
+        return _selectedNextStep != null;
     }
-  }
-
-  void _clearThoughtError() {
-    if (_thoughtError != null) {
-      setState(() {
-        _thoughtError = null;
-      });
-    }
+    return false;
   }
 
   bool _validateCurrentStep() {
     bool valid = true;
 
     setState(() {
-      if (_step == 0) {
-        _feelingError = null;
-
-        if (_selectedFeeling == null) {
-          _feelingError =
-          'Please choose how you are feeling right now.';
-          valid = false;
-        }
-      }
-
-      if (_step == 1) {
-        _botheringError = null;
-
-        if (_botheringController.text.trim().isEmpty) {
-          _botheringError =
-          'Please tell us what is bothering you most.';
-          valid = false;
-        }
-      }
-
-      if (_step == 2) {
-        _thoughtError = null;
-
-        if (_thoughtController.text.trim().isEmpty) {
-          _thoughtError =
-          'Please write what your mind keeps saying.';
-          valid = false;
-        }
-      }
-
-      if (_step == 3) {
-        _perspectiveError = null;
-
-        if (_selectedPerspective == null) {
-          _perspectiveError =
-          'Please choose one option to continue.';
-          valid = false;
-        }
-      }
-
-      if (_step == 4) {
-        _nextStepError = null;
-
-        if (_selectedNextStep == null) {
-          _nextStepError =
-          'Please choose what would help you right now.';
-          valid = false;
-        }
+      switch (_step) {
+        case 0:
+          _feelingError = null;
+          if (_selectedFeeling == null) {
+            _feelingError = 'Please choose how you are feeling right now.';
+            valid = false;
+          }
+          break;
+        case 1:
+          _botheringError = null;
+          if (_botheringController.text.trim().isEmpty) {
+            _botheringError = 'Please tell us what is bothering you most.';
+            valid = false;
+          }
+          break;
+        case 2:
+          _thoughtError = null;
+          if (_thoughtController.text.trim().isEmpty) {
+            _thoughtError = 'Please write what your mind keeps saying.';
+            valid = false;
+          }
+          break;
+        case 3:
+          _perspectiveError = null;
+          if (_selectedPerspective == null) {
+            _perspectiveError = 'Please choose one option to continue.';
+            valid = false;
+          }
+          break;
+        case 4:
+          _nextStepError = null;
+          if (_selectedNextStep == null) {
+            _nextStepError = 'Please choose what would help you right now.';
+            valid = false;
+          }
+          break;
       }
     });
-
-    // No alert or SnackBar.
-    // The inline error is enough.
 
     return valid;
   }
@@ -214,16 +206,12 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   void _nextStep() {
     FocusScope.of(context).unfocus();
 
-    if (!_validateCurrentStep()) {
-      return;
-    }
+    if (!_validateCurrentStep()) return;
 
-    if (_step < 4) {
-      setState(() {
-        _step++;
-      });
+    if (_step < _kTotalSteps - 1) {
+      setState(() => _step++);
     } else {
-      _finishExercise();
+      setState(() => _isCompleted = true);
     }
   }
 
@@ -231,20 +219,10 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     FocusScope.of(context).unfocus();
 
     if (_step > 0) {
-      setState(() {
-        _step--;
-      });
+      setState(() => _step--);
     } else {
       Navigator.pop(context);
     }
-  }
-
-  void _finishExercise() {
-    FocusScope.of(context).unfocus();
-
-    setState(() {
-      _isCompleted = true;
-    });
   }
 
   void _startAgain() {
@@ -267,141 +245,64 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     });
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_isCompleted) {
-      return _buildCompletionPage();
-    }
-
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildHeader(),
-            _buildProgress(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  22,
-                  10,
-                  22,
-                  28,
-                ),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 280),
-                  transitionBuilder: (child, animation) {
-                    return FadeTransition(
-                      opacity: animation,
-                      child: SlideTransition(
-                        position: Tween<Offset>(
-                          begin: const Offset(0.05, 0),
-                          end: Offset.zero,
-                        ).animate(animation),
-                        child: child,
-                      ),
-                    );
-                  },
-                  child: _buildCurrentStep(),
-                ),
-              ),
-            ),
-            _buildBottomButton(),
-          ],
-        ),
-      ),
+  _Option _find(List<_Option> list, String? title, String fallbackEmoji) {
+    return list.firstWhere(
+          (o) => o.title == title,
+      orElse: () => _Option(emoji: fallbackEmoji, title: title ?? 'Not selected'),
     );
   }
 
-  Widget _buildHeader() {
-    return SizedBox(
-      height: 72,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
-        child: Row(
-          children: [
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: _previousStep,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: AppColors.borderMint,
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.arrow_back_ios_new_rounded,
-                    color: AppColors.navy,
-                    size: 15,
-                  ),
-                ),
-              ),
-            ),
+  // ==========================================================
+  // SHARED BUILDING BLOCKS
+  // ==========================================================
 
-            const Expanded(
-              child: Center(
-                child: Text(
-                  'Thought Reset',
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-
-            const SizedBox(
-              width: 40,
-              height: 40,
-            ),
-          ],
+  Widget _card({
+    required Widget child,
+    EdgeInsets padding = const EdgeInsets.all(20),
+    Color color = Colors.white,
+    Color? borderColor,
+    double borderWidth = 1,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: borderColor ?? AppColors.borderMint,
+          width: borderWidth,
         ),
-      ),
-    );
-  }
-
-  Widget _buildProgress() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        children: [
-          Row(
-            children: List.generate(
-              5,
-                  (index) {
-                final active = index <= _step;
-
-                return Expanded(
-                  child: Container(
-                    height: 5,
-                    margin: EdgeInsets.only(
-                      right: index == 4 ? 0 : 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: active
-                          ? AppColors.mint
-                          : AppColors.borderMint,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                );
-              },
-            ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.03),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Step ${_step + 1} of 5',
-            style: const TextStyle(
-              color: AppColors.navy,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
+        ],
+      ),
+      child: child,
+    );
+  }
+
+  Widget _inlineError(String? error) {
+    if (error == null) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 12, left: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.error_outline_rounded, color: Colors.red, size: 16),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              error,
+              style: const TextStyle(
+                color: Colors.red,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -409,952 +310,1038 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     );
   }
 
-  Widget _buildCurrentStep() {
-    switch (_step) {
-      case 0:
-        return _buildFeelingStep();
-      case 1:
-        return _buildBotheringStep();
-      case 2:
-        return _buildThoughtStep();
-      case 3:
-        return _buildPerspectiveStep();
-      case 4:
-        return _buildNextStepSelection();
-      default:
-        return const SizedBox.shrink();
+  /// Lays out [items] in rows of [cols] with equal heights.
+  Widget _grid(List<Widget> items, int cols, {double gap = 12}) {
+    if (cols <= 1) {
+      return Column(
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            items[i],
+            if (i != items.length - 1) SizedBox(height: gap),
+          ],
+        ],
+      );
     }
+
+    final rows = <Widget>[];
+    for (int i = 0; i < items.length; i += cols) {
+      final chunk = items.skip(i).take(cols).toList();
+      rows.add(
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (int j = 0; j < cols; j++) ...[
+                Expanded(child: j < chunk.length ? chunk[j] : const SizedBox()),
+                if (j != cols - 1) SizedBox(width: gap),
+              ],
+            ],
+          ),
+        ),
+      );
+      if (i + cols < items.length) rows.add(SizedBox(height: gap));
+    }
+    return Column(children: rows);
   }
 
-  Widget _buildFeelingStep() {
-    return Column(
-      key: const ValueKey('feeling'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 18),
-        _buildStepIcon('💭'),
-        const SizedBox(height: 20),
-        const Text(
-          'What’s going on right now?',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontSize: 25,
-            fontWeight: FontWeight.w700,
+  Widget _primaryButton({
+    required String label,
+    required VoidCallback onPressed,
+    IconData? trailingIcon,
+    IconData? leadingIcon,
+    Color color = AppColors.mint,
+    double height = 56,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: ElevatedButton(
+        onPressed: onPressed,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: color,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(17),
           ),
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'There is no right or wrong answer. Just choose what feels closest.',
-          style: TextStyle(
-            color: AppColors.textDark,
-            fontSize: 14,
-            height: 1.5,
-          ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (leadingIcon != null) ...[
+              Icon(leadingIcon, size: 20),
+              const SizedBox(width: 9),
+            ],
+            Text(
+              label,
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+            if (trailingIcon != null) ...[
+              const SizedBox(width: 9),
+              Icon(trailingIcon, size: 20),
+            ],
+          ],
         ),
-        const SizedBox(height: 24),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: _feelings.length,
-          gridDelegate:
-          const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 12,
-            mainAxisSpacing: 12,
-            childAspectRatio: 1.65,
-          ),
-          itemBuilder: (context, index) {
-            final item = _feelings[index];
-            final selected =
-                _selectedFeeling == item['title'];
+      ),
+    );
+  }
 
-            return GestureDetector(
-              onTap: () {
-                setState(() {
-                  _selectedFeeling = item['title'];
-                  _clearFeelingError();
-                });
-              },
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: item['color'],
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: selected
-                        ? AppColors.mint
-                        : Colors.transparent,
-                    width: 2,
-                  ),
-                ),
-                child: Row(
+  Widget _secondaryButton({
+    required String label,
+    required VoidCallback onPressed,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: OutlinedButton(
+        onPressed: onPressed,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppColors.navy,
+          backgroundColor: Colors.white,
+          side: const BorderSide(color: AppColors.borderMint),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(17),
+          ),
+        ),
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+        ),
+      ),
+    );
+  }
+
+  Widget _privacyNote() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          Icons.lock_outline_rounded,
+          color: AppColors.navy.withValues(alpha: 0.38),
+          size: 14,
+        ),
+        const SizedBox(width: 6),
+        Text(
+          'What you write stays on this screen.',
+          style: TextStyle(
+            color: AppColors.navy.withValues(alpha: 0.45),
+            fontSize: 11.5,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _scroll({required EdgeInsets padding, required Widget child}) {
+    return ScrollConfiguration(
+      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: padding,
+        child: child,
+      ),
+    );
+  }
+
+  // ==========================================================
+  // BUILD
+  // ==========================================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final w = constraints.maxWidth;
+            final wide = w >= _kDesktop;
+            final medium = !wide && w >= _kTablet;
+
+            final hPad = wide
+                ? 40.0
+                : medium
+                ? 28.0
+                : 20.0;
+
+            return Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1200),
+                child: Column(
                   children: [
-                    Text(
-                      item['emoji'],
-                      style: const TextStyle(fontSize: 27),
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        hPad,
+                        wide ? 28 : 16,
+                        hPad,
+                        wide ? 16 : 12,
+                      ),
+                      child: _buildTopBar(),
                     ),
-                    const SizedBox(width: 9),
+                    Container(
+                      height: 1.5,
+                      margin: EdgeInsets.symmetric(horizontal: hPad),
+                      decoration: BoxDecoration(
+                        color: AppColors.mint.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
                     Expanded(
-                      child: Text(
-                        item['title'],
-                        style: const TextStyle(
-                          color: AppColors.navy,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
+                      child: _isCompleted
+                          ? _buildComplete(wide, medium, hPad)
+                          : wide
+                          ? _buildWideBody(hPad)
+                          : _buildNarrowBody(hPad, medium),
                     ),
-                    if (selected)
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        color: AppColors.mint,
-                        size: 20,
-                      ),
                   ],
                 ),
               ),
             );
           },
         ),
-        _buildError(_feelingError),
+      ),
+    );
+  }
+
+  Widget _buildTopBar() {
+    return Row(
+      children: [
+        MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            child: InkWell(
+              onTap: _isCompleted ? () => Navigator.pop(context) : _previousStep,
+              borderRadius: BorderRadius.circular(14),
+              child: Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.borderMint),
+                ),
+                child: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: AppColors.navy,
+                  size: 18,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Thought Reset',
+                style: TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: -0.2,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                _isCompleted
+                    ? 'Completed'
+                    : 'Step ${_step + 1} of $_kTotalSteps',
+                style: TextStyle(
+                  color: AppColors.navy.withValues(alpha: 0.5),
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          decoration: BoxDecoration(
+            color: AppColors.lightMint,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.borderMint),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.check_circle_outline_rounded,
+                  color: AppColors.mint, size: 15),
+              const SizedBox(width: 7),
+              Text(
+                '${_isCompleted ? _kTotalSteps : _step}/$_kTotalSteps',
+                style: const TextStyle(
+                  color: AppColors.navy,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildBotheringStep() {
-    return Column(
-      key: const ValueKey('bothering'),
+  // ==========================================================
+  // PROGRESS
+  // ==========================================================
+
+  /// Segmented bar for mobile / tablet.
+  Widget _buildProgressCompact() {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: _navyDecoration(22, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _stepNames[_step],
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: List.generate(_kTotalSteps, (i) {
+              final active = i <= _step;
+              return Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
+                  height: 6,
+                  margin: EdgeInsets.only(right: i == _kTotalSteps - 1 ? 0 : 6),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? AppColors.mint
+                        : Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ],
+      ),
+    );
+  }
+
+  BoxDecoration _navyDecoration(double radius, double blur) {
+    return BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [AppColors.navy, _kNavyLight],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.navy.withValues(alpha: 0.15),
+          blurRadius: blur,
+          offset: const Offset(0, 10),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildProgressPanel() {
+    final progress = _step / _kTotalSteps;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: _navyDecoration(26, 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 64,
+                height: 64,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    SizedBox(
+                      width: 64,
+                      height: 64,
+                      child: CircularProgressIndicator(
+                        value: progress,
+                        strokeWidth: 6,
+                        strokeCap: StrokeCap.round,
+                        backgroundColor: Colors.white.withValues(alpha: 0.12),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                            AppColors.mint),
+                      ),
+                    ),
+                    Text(
+                      '${(progress * 100).round()}%',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              const Expanded(
+                child: Text(
+                  'Your progress',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.1)),
+          const SizedBox(height: 14),
+          for (int i = 0; i < _kTotalSteps; i++)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: 22,
+                    height: 22,
+                    decoration: BoxDecoration(
+                      color: i < _step
+                          ? AppColors.mint
+                          : i == _step
+                          ? AppColors.mint.withValues(alpha: 0.22)
+                          : Colors.white.withValues(alpha: 0.08),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: i <= _step
+                            ? AppColors.mint
+                            : Colors.white.withValues(alpha: 0.2),
+                      ),
+                    ),
+                    child: i < _step
+                        ? const Icon(Icons.check_rounded,
+                        color: Colors.white, size: 14)
+                        : null,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(
+                    _stepNames[i],
+                    style: TextStyle(
+                      color: Colors.white
+                          .withValues(alpha: i <= _step ? 1 : 0.6),
+                      fontSize: 13.5,
+                      fontWeight:
+                      i == _step ? FontWeight.w800 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
+  // BODIES
+  // ==========================================================
+
+  Widget _buildWideBody(double hPad) {
+    final isLast = _step == _kTotalSteps - 1;
+
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 18),
-        _buildStepIcon('🧩'),
-        const SizedBox(height: 20),
-        const Text(
-          'What’s bothering you most?',
+        SizedBox(
+          width: 360 + hPad,
+          child: _scroll(
+            padding: EdgeInsets.fromLTRB(hPad, 6, 22, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Pause, notice\nand choose',
+                  style: TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 34,
+                    height: 1.12,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.8,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'A short exercise to slow racing thoughts and pick one '
+                      'helpful next step.',
+                  style: TextStyle(
+                    color: AppColors.navy.withValues(alpha: 0.6),
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 26),
+                _buildProgressPanel(),
+                const SizedBox(height: 18),
+                _primaryButton(
+                  label: isLast ? 'Complete reset' : 'Continue',
+                  trailingIcon: isLast
+                      ? Icons.check_rounded
+                      : Icons.arrow_forward_rounded,
+                  onPressed: _nextStep,
+                ),
+                const SizedBox(height: 14),
+                _privacyNote(),
+              ],
+            ),
+          ),
+        ),
+        Expanded(
+          child: _scroll(
+            padding: EdgeInsets.fromLTRB(6, 6, hPad, 40),
+            child: _animatedStep(roomy: true, cols: 2),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildNarrowBody(double hPad, bool medium) {
+    final isLast = _step == _kTotalSteps - 1;
+
+    return Column(
+      children: [
+        Expanded(
+          child: _scroll(
+            padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 24),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildProgressCompact(),
+                    const SizedBox(height: 22),
+                    _animatedStep(roomy: medium, cols: medium ? 2 : 1),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Container(
+          padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 16),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            border: Border(top: BorderSide(color: AppColors.borderMint)),
+          ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: _primaryButton(
+                label: isLast ? 'Complete reset' : 'Continue',
+                trailingIcon:
+                isLast ? Icons.check_rounded : Icons.arrow_forward_rounded,
+                onPressed: _nextStep,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _animatedStep({required bool roomy, required int cols}) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 280),
+      transitionBuilder: (child, animation) {
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0.04, 0),
+              end: Offset.zero,
+            ).animate(animation),
+            child: child,
+          ),
+        );
+      },
+      child: KeyedSubtree(
+        key: ValueKey(_step),
+        child: _buildStepContent(roomy: roomy, cols: cols),
+      ),
+    );
+  }
+
+  // ==========================================================
+  // STEPS
+  // ==========================================================
+
+  Widget _stepHeader({
+    required String emoji,
+    required String title,
+    required String subtitle,
+    required bool roomy,
+  }) {
+    final badge = Container(
+      width: 56,
+      height: 56,
+      decoration: BoxDecoration(
+        color: AppColors.lightMint,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Center(child: Text(emoji, style: const TextStyle(fontSize: 28))),
+    );
+
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
           style: TextStyle(
             color: AppColors.navy,
-            fontSize: 25,
-            fontWeight: FontWeight.w700,
+            fontSize: roomy ? 28 : 24,
+            height: 1.15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.6,
           ),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'You can keep it simple. A few words are enough.',
-          style: TextStyle(
-            color: AppColors.textDark,
-            fontSize: 14,
-            height: 1.5,
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Text(
+            subtitle,
+            style: TextStyle(
+              color: AppColors.navy.withValues(alpha: 0.6),
+              fontSize: 14,
+              height: 1.55,
+            ),
           ),
         ),
+      ],
+    );
+
+    if (roomy) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [badge, const SizedBox(width: 16), Expanded(child: text)],
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [badge, const SizedBox(height: 16), text],
+    );
+  }
+
+  Widget _buildStepContent({required bool roomy, required int cols}) {
+    switch (_step) {
+      case 0:
+        return _feelingStep(roomy, cols);
+      case 1:
+        return _botheringStep(roomy);
+      case 2:
+        return _thoughtStep(roomy);
+      case 3:
+        return _perspectiveStep(roomy, cols);
+      default:
+        return _nextStepStep(roomy, cols);
+    }
+  }
+
+  Widget _feelingStep(bool roomy, int cols) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _stepHeader(
+          emoji: '💭',
+          title: 'What’s going on right now?',
+          subtitle:
+          'There is no right or wrong answer. Just choose what feels closest.',
+          roomy: roomy,
+        ),
         const SizedBox(height: 22),
-        _buildTextField(
+        _card(
+          borderColor: _feelingError != null
+              ? Colors.red.withValues(alpha: 0.55)
+              : null,
+          borderWidth: _feelingError != null ? 1.4 : 1,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _grid(
+                [
+                  for (final f in _feelings) _feelingTile(f),
+                ],
+                cols == 1 ? 2 : 3,
+              ),
+              _inlineError(_feelingError),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _feelingTile(_Option item) {
+    final selected = _selectedFeeling == item.title;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () {
+          setState(() {
+            _selectedFeeling = item.title;
+            _feelingError = null;
+          });
+        },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+          decoration: BoxDecoration(
+            color: item.color,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? AppColors.mint : Colors.transparent,
+              width: 2,
+            ),
+          ),
+          child: Row(
+            children: [
+              Text(item.emoji, style: const TextStyle(fontSize: 26)),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  item.title,
+                  style: const TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (selected)
+                const Icon(Icons.check_circle_rounded,
+                    color: AppColors.mint, size: 20),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _textCard({
+    required TextEditingController controller,
+    required String hint,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String? error,
+    required VoidCallback onChanged,
+    Widget? footer,
+  }) {
+    return _card(
+      borderColor: error != null ? Colors.red.withValues(alpha: 0.55) : null,
+      borderWidth: error != null ? 1.4 : 1,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: AppColors.lightMint,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: AppColors.mint, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.2,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: AppColors.navy.withValues(alpha: 0.55),
+                        fontSize: 12.5,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.borderMint),
+            ),
+            child: TextField(
+              controller: controller,
+              maxLines: 5,
+              maxLength: 500,
+              textInputAction: TextInputAction.newline,
+              onChanged: (_) {
+                if (error != null) onChanged();
+              },
+              style: const TextStyle(
+                color: AppColors.navy,
+                fontSize: 14,
+                height: 1.5,
+              ),
+              decoration: InputDecoration(
+                hintText: hint,
+                hintStyle: TextStyle(
+                  color: AppColors.navy.withValues(alpha: 0.35),
+                  fontSize: 13.5,
+                ),
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.all(16),
+                counterStyle: TextStyle(
+                  color: AppColors.navy.withValues(alpha: 0.35),
+                  fontSize: 11,
+                ),
+              ),
+            ),
+          ),
+          _inlineError(error),
+          if (footer != null) ...[
+            const SizedBox(height: 16),
+            footer,
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _botheringStep(bool roomy) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _stepHeader(
+          emoji: '🧩',
+          title: 'What’s bothering you most?',
+          subtitle: 'You can keep it simple. A few words are enough.',
+          roomy: roomy,
+        ),
+        const SizedBox(height: 22),
+        _textCard(
           controller: _botheringController,
           hint: 'For example: exams, friends, family...',
-          maxLines: 5,
-          onChanged: (_) => _clearBotheringError(),
+          icon: Icons.edit_note_rounded,
+          title: 'In your own words',
+          subtitle: 'Start with what feels important.',
+          error: _botheringError,
+          onChanged: () => setState(() => _botheringError = null),
         ),
-        _buildError(_botheringError),
-        const SizedBox(height: 14),
-        _buildTipCard(
-          icon: Icons.lightbulb_outline_rounded,
-          text:
+        const SizedBox(height: 16),
+        _tipCard(
           'You do not need to explain everything. Just start with what feels important.',
         ),
       ],
     );
   }
 
-  Widget _buildThoughtStep() {
+  Widget _thoughtStep(bool roomy) {
     return Column(
-      key: const ValueKey('thought'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 18),
-        _buildStepIcon('🧠'),
-        const SizedBox(height: 20),
-        const Text(
-          'What does your mind keep saying?',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontSize: 25,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
+        _stepHeader(
+          emoji: '🧠',
+          title: 'What does your mind keep saying?',
+          subtitle:
           'Write the thought that keeps coming back. It does not have to be perfect.',
-          style: TextStyle(
-            color: AppColors.textDark,
-            fontSize: 14,
-            height: 1.5,
-          ),
+          roomy: roomy,
         ),
         const SizedBox(height: 22),
-        _buildTextField(
+        _textCard(
           controller: _thoughtController,
           hint: 'Write the thought here...',
-          maxLines: 5,
-          onChanged: (_) => _clearThoughtError(),
-        ),
-        _buildError(_thoughtError),
-        const SizedBox(height: 20),
-        const Text(
-          'Or start with one of these:',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            'I’m worried that...',
-            'I keep thinking...',
-            'What if...',
-            'I feel like...',
-          ].map((text) {
-            return GestureDetector(
-              onTap: () {
-                final current =
-                _thoughtController.text.trim();
-
-                setState(() {
-                  if (current.isEmpty) {
-                    _thoughtController.text = text;
-                  } else {
-                    _thoughtController.text =
-                    '$current $text';
-                  }
-                  _thoughtError = null;
-                });
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 13,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.lightMint,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  text,
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildPerspectiveStep() {
-    return Column(
-      key: const ValueKey('perspective'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 18),
-        _buildStepIcon('🌱'),
-        const SizedBox(height: 20),
-        const Text(
-          'Let’s look at it differently.',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontSize: 25,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'You do not have to believe a new thought completely. Just see if one feels possible.',
-          style: TextStyle(
-            color: AppColors.textDark,
-            fontSize: 14,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 22),
-        ..._perspectives.map(
-              (item) => _buildChoiceCard(
-            emoji: item['emoji'],
-            title: item['title'],
-            subtitle: item['subtitle'],
-            selected:
-            _selectedPerspective == item['title'],
-            onTap: () {
-              setState(() {
-                _selectedPerspective = item['title'];
-                _perspectiveError = null;
-              });
-            },
-          ),
-        ),
-        _buildError(_perspectiveError),
-      ],
-    );
-  }
-
-  Widget _buildNextStepSelection() {
-    return Column(
-      key: const ValueKey('next'),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 18),
-        _buildStepIcon('🪜'),
-        const SizedBox(height: 20),
-        const Text(
-          'What would help right now?',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontSize: 25,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Choose one small action. You do not need to fix everything today.',
-          style: TextStyle(
-            color: AppColors.textDark,
-            fontSize: 14,
-            height: 1.5,
-          ),
-        ),
-        const SizedBox(height: 22),
-        ..._nextSteps.map(
-              (item) => _buildChoiceCard(
-            emoji: item['emoji'],
-            title: item['title'],
-            subtitle: item['subtitle'],
-            selected:
-            _selectedNextStep == item['title'],
-            onTap: () {
-              setState(() {
-                _selectedNextStep = item['title'];
-                _nextStepError = null;
-              });
-            },
-          ),
-        ),
-        _buildError(_nextStepError),
-        const SizedBox(height: 20),
-        _buildClosingMessage(),
-      ],
-    );
-  }
-
-  Widget _buildStepIcon(String emoji) {
-    return Container(
-      width: 62,
-      height: 62,
-      decoration: BoxDecoration(
-        color: AppColors.lightMint,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Center(
-        child: Text(
-          emoji,
-          style: const TextStyle(fontSize: 31),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextField({
-    required TextEditingController controller,
-    required String hint,
-    required int maxLines,
-    required ValueChanged<String> onChanged,
-  }) {
-    return TextField(
-      controller: controller,
-      maxLines: maxLines,
-      onChanged: onChanged,
-      style: const TextStyle(
-        color: AppColors.navy,
-        fontSize: 14,
-      ),
-      decoration: InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(
-          color: Colors.grey,
-          fontSize: 13,
-        ),
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.all(16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(
-            color: AppColors.borderMint,
-          ),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(
-            color: AppColors.borderMint,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18),
-          borderSide: const BorderSide(
-            color: AppColors.mint,
-            width: 1.5,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildChoiceCard({
-    required String emoji,
-    required String title,
-    required String subtitle,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.lightMint
-              : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: selected
-                ? AppColors.mint
-                : AppColors.borderMint,
-            width: selected ? 1.6 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: selected
-                    ? Colors.white
-                    : AppColors.lightMint,
-                shape: BoxShape.circle,
-              ),
-              child: Center(
-                child: Text(
-                  emoji,
-                  style: const TextStyle(fontSize: 23),
-                ),
-              ),
-            ),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment:
-                CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: const TextStyle(
-                      color: AppColors.textDark,
-                      fontSize: 12,
-                      height: 1.35,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Icon(
-              selected
-                  ? Icons.radio_button_checked_rounded
-                  : Icons.radio_button_off_rounded,
-              color: selected
-                  ? AppColors.mint
-                  : Colors.grey.shade400,
-              size: 23,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildError(String? error) {
-    if (error == null || error.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(
-        top: 10,
-        bottom: 4,
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 12,
-        vertical: 10,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFF1F1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFFFCACA),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.error_outline_rounded,
-            color: Colors.red,
-            size: 18,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              error,
-              style: const TextStyle(
-                color: Colors.red,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                height: 1.35,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildTipCard({
-    required IconData icon,
-    required String text,
-  }) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.lightMint,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            icon,
-            color: AppColors.mint,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: const TextStyle(
-                color: AppColors.navy,
-                fontSize: 12,
-                height: 1.45,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildClosingMessage() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.navy,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: const Row(
-        children: [
-          Text(
-            '💚',
-            style: TextStyle(fontSize: 26),
-          ),
-          SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'You do not have to solve everything right now.',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                height: 1.45,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBottomButton() {
-    final isLast = _step == 4;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(22, 12, 22, 18),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 12,
-            offset: const Offset(0, -4),
-          ),
-        ],
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        height: 54,
-        child: ElevatedButton(
-          onPressed: _nextStep,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.navy,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(17),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          icon: Icons.psychology_outlined,
+          title: 'The thought on repeat',
+          subtitle: 'Write it as it comes.',
+          error: _thoughtError,
+          onChanged: () => setState(() => _thoughtError = null),
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                isLast ? 'Complete Reset' : 'Continue',
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                'Or start with one of these',
+                style: TextStyle(
+                  color: AppColors.navy.withValues(alpha: 0.6),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-              const SizedBox(width: 8),
-              Icon(
-                isLast
-                    ? Icons.check_rounded
-                    : Icons.arrow_forward_rounded,
-                size: 20,
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 9,
+                runSpacing: 10,
+                children: [
+                  for (final text in _starters)
+                    MouseRegion(
+                      cursor: SystemMouseCursors.click,
+                      child: GestureDetector(
+                        onTap: () {
+                          final current = _thoughtController.text.trim();
+                          setState(() {
+                            _thoughtController.text =
+                            current.isEmpty ? text : '$current $text';
+                            _thoughtController.selection =
+                                TextSelection.collapsed(
+                                  offset: _thoughtController.text.length,
+                                );
+                            _thoughtError = null;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 15, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: AppColors.borderMint),
+                          ),
+                          child: Text(
+                            text,
+                            style: TextStyle(
+                              color: AppColors.navy.withValues(alpha: 0.65),
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _choiceList({
+    required List<_Option> options,
+    required String? selectedTitle,
+    required ValueChanged<String> onSelect,
+    required String? error,
+    required int cols,
+  }) {
+    return _card(
+      borderColor: error != null ? Colors.red.withValues(alpha: 0.55) : null,
+      borderWidth: error != null ? 1.4 : 1,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _grid(
+            [
+              for (final o in options)
+                _choiceTile(o, o.title == selectedTitle, onSelect),
+            ],
+            cols,
+          ),
+          _inlineError(error),
+        ],
       ),
     );
   }
 
-  Widget _buildCompletionPage() {
-    final selectedFeelingData = _feelings.firstWhere(
-          (item) => item['title'] == _selectedFeeling,
-      orElse: () => {
-        'emoji': '💭',
-        'title': _selectedFeeling ?? 'Not selected',
-      },
-    );
-
-    final selectedPerspectiveData = _perspectives.firstWhere(
-          (item) => item['title'] == _selectedPerspective,
-      orElse: () => {
-        'emoji': '🌱',
-        'title': _selectedPerspective ?? 'Not selected',
-        'subtitle': '',
-      },
-    );
-
-    final selectedNextStepData = _nextSteps.firstWhere(
-          (item) => item['title'] == _selectedNextStep,
-      orElse: () => {
-        'emoji': '🌱',
-        'title': _selectedNextStep ?? 'Not selected',
-        'subtitle': '',
-      },
-    );
-
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            20,
-            18,
-            20,
-            30,
+  Widget _choiceTile(
+      _Option item,
+      bool selected,
+      ValueChanged<String> onSelect,
+      ) {
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: () => onSelect(item.title),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.lightMint : AppColors.background,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected ? AppColors.mint : AppColors.borderMint,
+              width: selected ? 1.6 : 1,
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              // Header
-              Row(
-                children: [
-                  Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () {
-                        Navigator.pop(context);
-                      },
-                      borderRadius: BorderRadius.circular(10),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: AppColors.borderMint,
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.arrow_back_ios_new_rounded,
-                          color: AppColors.navy,
-                          size: 15,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const Expanded(
-                    child: Center(
-                      child: Text(
-                        'Thought Reset',
-                        style: TextStyle(
-                          color: AppColors.navy,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(
-                    width: 40,
-                    height: 40,
-                  ),
-                ],
-              ),
-
-              const SizedBox(height: 28),
-
-              // Success section
-              Center(
-                child: Container(
-                  width: 94,
-                  height: 94,
-                  decoration: BoxDecoration(
-                    color: AppColors.lightMint,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: AppColors.borderMint,
-                      width: 2,
-                    ),
-                  ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    color: AppColors.mint,
-                    size: 54,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 22),
-
-              const Center(
-                child: Text(
-                  'Thought Reset Complete',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 29,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              const Center(
-                child: Text(
-                  'You gave yourself a moment to pause, understand what is happening, and choose a helpful next step.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.textDark,
-                    fontSize: 14,
-                    height: 1.5,
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              const Text(
-                'Your Reflection',
-                style: TextStyle(
-                  color: AppColors.navy,
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-
-              const SizedBox(height: 13),
-
-              // Feeling result
-              _buildResultCard(
-                emoji: selectedFeelingData['emoji'],
-                label: 'How you were feeling',
-                value: selectedFeelingData['title'],
-                highlighted: true,
-              ),
-
-              const SizedBox(height: 10),
-
-              // Bothering result
-              _buildResultCard(
-                emoji: '🧩',
-                label: 'What was bothering you',
-                value: _botheringController.text.trim(),
-              ),
-
-              const SizedBox(height: 10),
-
-              // Thought result
-              _buildResultCard(
-                emoji: '🧠',
-                label: 'What your mind kept saying',
-                value: _thoughtController.text.trim(),
-              ),
-
-              const SizedBox(height: 10),
-
-              // Perspective result
-              _buildResultCard(
-                emoji: selectedPerspectiveData['emoji'],
-                label: 'The perspective you chose',
-                value: selectedPerspectiveData['title'],
-              ),
-
-              const SizedBox(height: 10),
-
-              // Next step result
-              _buildResultCard(
-                emoji: selectedNextStepData['emoji'],
-                label: 'Your next step',
-                value: selectedNextStepData['title'],
-                subtitle: selectedNextStepData['subtitle'],
-                highlighted: true,
-              ),
-
-              const SizedBox(height: 24),
-
-              // Closing message
               Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(20),
+                width: 46,
+                height: 46,
                 decoration: BoxDecoration(
-                  color: AppColors.navy,
-                  borderRadius: BorderRadius.circular(22),
+                  color: selected ? Colors.white : AppColors.lightMint,
+                  shape: BoxShape.circle,
                 ),
-                child: const Column(
+                child: Center(
+                  child: Text(item.emoji, style: const TextStyle(fontSize: 22)),
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          '💚',
-                          style: TextStyle(
-                            fontSize: 26,
-                          ),
-                        ),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'You do not have to solve everything right now.',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              height: 1.3,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 12),
                     Text(
-                      'Take your chosen next step at your own pace. Small progress still counts.',
-                      style: TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13,
-                        height: 1.5,
+                      item.title,
+                      style: const TextStyle(
+                        color: AppColors.navy,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        height: 1.3,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      item.subtitle,
+                      style: const TextStyle(
+                        color: _kMuted,
+                        fontSize: 12.5,
+                        height: 1.4,
                       ),
                     ),
                   ],
                 ),
               ),
-
-              const SizedBox(height: 28),
-
-              // Done button
-              SizedBox(
-                width: double.infinity,
-                height: 54,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.mint,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(17),
-                    ),
-                  ),
-                  child: const Text(
-                    'Done',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              // Start again
-              Center(
-                child: TextButton(
-                  onPressed: _startAgain,
-                  child: const Text(
-                    'Start Again',
-                    style: TextStyle(
-                      color: AppColors.navy,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+              const SizedBox(width: 8),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected ? AppColors.mint : Colors.grey.shade400,
+                size: 22,
               ),
             ],
           ),
@@ -1363,7 +1350,180 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     );
   }
 
-  Widget _buildResultCard({
+  Widget _perspectiveStep(bool roomy, int cols) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _stepHeader(
+          emoji: '🌱',
+          title: 'Let’s look at it differently.',
+          subtitle:
+          'You do not have to believe a new thought completely. Just see if one feels possible.',
+          roomy: roomy,
+        ),
+        const SizedBox(height: 22),
+        _choiceList(
+          options: _perspectives,
+          selectedTitle: _selectedPerspective,
+          error: _perspectiveError,
+          cols: cols,
+          onSelect: (t) => setState(() {
+            _selectedPerspective = t;
+            _perspectiveError = null;
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _nextStepStep(bool roomy, int cols) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _stepHeader(
+          emoji: '🪜',
+          title: 'What would help right now?',
+          subtitle:
+          'Choose one small action. You do not need to fix everything today.',
+          roomy: roomy,
+        ),
+        const SizedBox(height: 22),
+        _choiceList(
+          options: _nextSteps,
+          selectedTitle: _selectedNextStep,
+          error: _nextStepError,
+          cols: cols,
+          onSelect: (t) => setState(() {
+            _selectedNextStep = t;
+            _nextStepError = null;
+          }),
+        ),
+        const SizedBox(height: 18),
+        _closingCard(
+          'You do not have to solve everything right now.',
+        ),
+      ],
+    );
+  }
+
+  Widget _tipCard(String text) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.lightMint,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppColors.borderMint),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.lightbulb_outline_rounded,
+              color: AppColors.mint, size: 20),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: AppColors.navy.withValues(alpha: 0.65),
+                fontSize: 13,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _closingCard(String text, {String? body}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: _navyDecoration(22, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('💚', style: TextStyle(fontSize: 26)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  text,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15.5,
+                    height: 1.35,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (body != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              body,
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.72),
+                fontSize: 13,
+                height: 1.55,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // ==========================================================
+  // COMPLETION
+  // ==========================================================
+
+  Widget _completeHero({required bool wide}) {
+    return Column(
+      crossAxisAlignment:
+      wide ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        Container(
+          width: 88,
+          height: 88,
+          decoration: BoxDecoration(
+            color: AppColors.lightMint,
+            shape: BoxShape.circle,
+            border: Border.all(color: AppColors.borderMint, width: 2),
+          ),
+          child:
+          const Icon(Icons.check_rounded, color: AppColors.mint, size: 46),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          'Thought reset complete',
+          textAlign: wide ? TextAlign.start : TextAlign.center,
+          style: TextStyle(
+            color: AppColors.navy,
+            fontSize: wide ? 34 : 27,
+            height: 1.12,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          'You gave yourself a moment to pause, understand what is '
+              'happening, and choose a helpful next step.',
+          textAlign: wide ? TextAlign.start : TextAlign.center,
+          style: TextStyle(
+            color: AppColors.navy.withValues(alpha: 0.6),
+            fontSize: 14,
+            height: 1.55,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _resultCard({
     required String emoji,
     required String label,
     required String value,
@@ -1372,78 +1532,67 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   }) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: highlighted
-            ? AppColors.lightMint
-            : Colors.white,
-        borderRadius: BorderRadius.circular(17),
+        color: highlighted ? AppColors.lightMint : Colors.white,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: highlighted
-              ? AppColors.mint
-              : AppColors.borderMint,
+          color: highlighted ? AppColors.mint : AppColors.borderMint,
           width: highlighted ? 1.4 : 1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.navy.withValues(alpha: 0.03),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 45,
-            height: 45,
+            width: 46,
+            height: 46,
             decoration: BoxDecoration(
-              color: highlighted
-                  ? Colors.white
-                  : AppColors.lightMint,
+              color: highlighted ? Colors.white : AppColors.lightMint,
               shape: BoxShape.circle,
             ),
             child: Center(
-              child: Text(
-                emoji,
-                style: const TextStyle(
-                  fontSize: 22,
-                ),
-              ),
+              child: Text(emoji, style: const TextStyle(fontSize: 22)),
             ),
           ),
-
-          const SizedBox(width: 13),
-
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
-              crossAxisAlignment:
-              CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 11,
+                  style: TextStyle(
+                    color: AppColors.navy.withValues(alpha: 0.55),
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-
                 const SizedBox(height: 5),
-
                 Text(
                   value,
                   style: const TextStyle(
                     color: AppColors.navy,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    height: 1.35,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    height: 1.4,
                   ),
                 ),
-
-                if (subtitle != null &&
-                    subtitle.isNotEmpty) ...[
+                if (subtitle != null && subtitle.isNotEmpty) ...[
                   const SizedBox(height: 5),
                   Text(
                     subtitle,
                     style: const TextStyle(
-                      color: AppColors.textDark,
-                      fontSize: 11,
-                      height: 1.35,
+                      color: _kMuted,
+                      fontSize: 12.5,
+                      height: 1.4,
                     ),
                   ),
                 ],
@@ -1451,6 +1600,130 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _reflectionCards({required bool twoCol}) {
+    final feeling = _find(_feelings, _selectedFeeling, '💭');
+    final perspective = _find(_perspectives, _selectedPerspective, '🌱');
+    final next = _find(_nextSteps, _selectedNextStep, '🪜');
+
+    final cards = <Widget>[
+      _resultCard(
+        emoji: feeling.emoji,
+        label: 'How you were feeling',
+        value: feeling.title,
+        highlighted: true,
+      ),
+      _resultCard(
+        emoji: '🧩',
+        label: 'What was bothering you',
+        value: _botheringController.text.trim(),
+      ),
+      _resultCard(
+        emoji: '🧠',
+        label: 'What your mind kept saying',
+        value: _thoughtController.text.trim(),
+      ),
+      _resultCard(
+        emoji: perspective.emoji,
+        label: 'The perspective you chose',
+        value: perspective.title,
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text(
+          'Your reflection',
+          style: TextStyle(
+            color: AppColors.navy,
+            fontSize: 22,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.5,
+          ),
+        ),
+        const SizedBox(height: 16),
+        _grid(cards, twoCol ? 2 : 1, gap: 14),
+        const SizedBox(height: 14),
+        _resultCard(
+          emoji: next.emoji,
+          label: 'Your next step',
+          value: next.title,
+          subtitle: next.subtitle,
+          highlighted: true,
+        ),
+        const SizedBox(height: 18),
+        _closingCard(
+          'You do not have to solve everything right now.',
+          body:
+          'Take your chosen next step at your own pace. Small progress still counts.',
+        ),
+      ],
+    );
+  }
+
+  Widget _completeActions() {
+    return Column(
+      children: [
+        _primaryButton(
+          label: 'Done',
+          onPressed: () => Navigator.pop(context),
+        ),
+        const SizedBox(height: 11),
+        _secondaryButton(label: 'Start again', onPressed: _startAgain),
+      ],
+    );
+  }
+
+  Widget _buildComplete(bool wide, bool medium, double hPad) {
+    if (wide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 400 + hPad,
+            child: _scroll(
+              padding: EdgeInsets.fromLTRB(hPad, 22, 22, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _completeHero(wide: true),
+                  const SizedBox(height: 28),
+                  _completeActions(),
+                ],
+              ),
+            ),
+          ),
+          Expanded(
+            child: _scroll(
+              padding: EdgeInsets.fromLTRB(6, 22, hPad, 40),
+              child: _reflectionCards(twoCol: true),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return _scroll(
+      padding: EdgeInsets.fromLTRB(hPad, 22, hPad, 36),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: _completeHero(wide: false)),
+              const SizedBox(height: 28),
+              _reflectionCards(twoCol: medium),
+              const SizedBox(height: 26),
+              _completeActions(),
+            ],
+          ),
+        ),
       ),
     );
   }
