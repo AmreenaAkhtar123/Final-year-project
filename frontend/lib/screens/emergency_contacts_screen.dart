@@ -11,6 +11,9 @@ import '../core/constants/app_colors.dart';
 const Color _mutedText = Color(0xFF78858D);
 const Color _softBackground = Color(0xFFF6F9F7);
 
+const double _kTablet = 600;
+const double _kDesktop = 900;
+
 class EmergencyContactsScreen extends StatefulWidget {
   const EmergencyContactsScreen({super.key});
 
@@ -51,11 +54,60 @@ class _EmergencyContactsScreenState
         return decoded['message'];
       }
     } catch (_) {
-      // Use the fallback message below.
+      // Use fallback message.
     }
 
     return 'Something went wrong. Please try again.';
   }
+
+
+  void _showMessage(String message, {required bool isSuccess}) {
+    if (!mounted) return;
+    final alertColor = isSuccess
+        ? AppColors.mint
+        : const Color(0xFFC96F5C);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Row(
+          children: [
+            Icon(
+              isSuccess
+                  ? Icons.check_circle_rounded
+                  : Icons.error_outline_rounded,
+              color: Colors.white,
+              size: 22,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                message,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ],
+        ),
+        backgroundColor: alertColor,
+        behavior: SnackBarBehavior.floating,
+        width: 340,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: isSuccess
+              ? BorderSide.none
+              : const BorderSide(
+            color: Color(0xFFC96F5C),
+            width: 1,
+          ),
+        ),
+        elevation: 4,
+      ),
+    );
+  }
+
 
   Future<void> _loadContacts() async {
     if (!mounted) return;
@@ -108,30 +160,11 @@ class _EmergencyContactsScreenState
 
       _showMessage(
         error.toString().replaceFirst('Exception: ', ''),
-        isError: true,
+        isSuccess: false,
       );
     }
   }
 
-  void _showMessage(
-      String message, {
-        bool isError = false,
-      }) {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor:
-        isError ? Colors.red.shade700 : AppColors.navy,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(13),
-        ),
-        margin: const EdgeInsets.all(15),
-      ),
-    );
-  }
 
   Future<bool> _saveContact({
     String? contactId,
@@ -184,6 +217,7 @@ class _EmergencyContactsScreenState
           isEditing
               ? 'Emergency contact updated successfully.'
               : 'Emergency contact added successfully.',
+          isSuccess: true,
         );
 
         return true;
@@ -195,7 +229,7 @@ class _EmergencyContactsScreenState
 
       _showMessage(
         error.toString().replaceFirst('Exception: ', ''),
-        isError: true,
+        isSuccess: false,
       );
 
       return false;
@@ -299,7 +333,10 @@ class _EmergencyContactsScreenState
       if (response.statusCode == 200) {
         if (!mounted) return;
 
-        _showMessage('Emergency contact removed.');
+        _showMessage(
+          'Emergency contact removed.',
+          isSuccess: true,
+        );
         await _loadContacts();
       } else {
         throw Exception(_responseMessage(response));
@@ -309,19 +346,117 @@ class _EmergencyContactsScreenState
 
       _showMessage(
         error.toString().replaceFirst('Exception: ', ''),
-        isError: true,
+        isSuccess: false,
       );
     }
   }
 
   // ------------------------------------------------------------
-  // HEADER
+  // RESPONSIVE TOP HEADER
   // ------------------------------------------------------------
 
-  Widget _buildHeader() {
+  Widget _buildTopBar() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final horizontalPadding =
+        constraints.maxWidth >= _kDesktop ? 32.0 : 20.0;
+
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalPadding,
+                12,
+                horizontalPadding,
+                14,
+              ),
+              child: Row(
+                children: [
+                  Material(
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: const BorderSide(
+                        color: AppColors.borderMint,
+                      ),
+                    ),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () =>
+                          Navigator.of(context).maybePop(),
+                      child: const SizedBox(
+                        height: 44,
+                        width: 44,
+                        child: Icon(
+                          Icons.arrow_back_ios_new_rounded,
+                          color: AppColors.navy,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Emergency Contacts',
+                          style: TextStyle(
+                            color: AppColors.navy,
+                            fontSize: 21,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 4),
+                        Text(
+                          'Your trusted people, always within reach',
+                          style: TextStyle(
+                            color: _mutedText,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.lightMint,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: const Text(
+                      'SUPPORT',
+                      style: TextStyle(
+                        color: AppColors.mint,
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.7,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  // ------------------------------------------------------------
+  // INTRO HEADER CARD
+  // ------------------------------------------------------------
+
+  Widget _buildHeader({bool wide = false}) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(19),
+      padding: EdgeInsets.all(wide ? 24 : 19),
       decoration: BoxDecoration(
         color: AppColors.lightMint,
         borderRadius: BorderRadius.circular(22),
@@ -333,16 +468,16 @@ class _EmergencyContactsScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            height: 49,
-            width: 49,
+            height: wide ? 58 : 49,
+            width: wide ? 58 : 49,
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.shield_rounded,
               color: AppColors.mint,
-              size: 27,
+              size: wide ? 31 : 27,
             ),
           ),
           const SizedBox(width: 13),
@@ -354,11 +489,11 @@ class _EmergencyContactsScreenState
                   'Your Safety Circle',
                   style: TextStyle(
                     color: AppColors.navy,
-                    fontSize: 16,
+                    fontSize: 17,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(height: 6),
+                SizedBox(height: 7),
                 Text(
                   'Keep trusted people close. These are the '
                       'people you may contact when you need '
@@ -366,7 +501,7 @@ class _EmergencyContactsScreenState
                   style: TextStyle(
                     color: AppColors.textDark,
                     fontSize: 12,
-                    height: 1.55,
+                    height: 1.6,
                   ),
                 ),
               ],
@@ -378,7 +513,7 @@ class _EmergencyContactsScreenState
   }
 
   // ------------------------------------------------------------
-  // CONTACT SECTION HEADER
+  // SECTION HEADER
   // ------------------------------------------------------------
 
   Widget _buildSectionHeader(int consentedCount) {
@@ -715,30 +850,32 @@ class _EmergencyContactsScreenState
   // ------------------------------------------------------------
   // ADD CONTACT BUTTON
   // ------------------------------------------------------------
-
   Widget _buildAddContactButton() {
-    return SizedBox(
-      width: double.infinity,
-      height: 54,
-      child: ElevatedButton.icon(
-        onPressed: () => _showContactDialog(),
-        icon: const Icon(
-          Icons.add_rounded,
-          size: 22,
-        ),
-        label: const Text(
-          'Add Emergency Contact',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.mint,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: ElevatedButton.icon(
+            onPressed: () => _showContactDialog(),
+            icon: const Icon(Icons.add_rounded, size: 19),
+            label: const Text(
+              'Add Emergency Contact',
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.mint,
+              foregroundColor: Colors.white,
+              elevation: 4,
+              shadowColor: AppColors.mint.withValues(alpha: 0.24),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(17),
+              ),
+            ),
           ),
         ),
       ),
@@ -798,87 +935,142 @@ class _EmergencyContactsScreenState
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: AppColors.background,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        leading: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Material(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(11),
-              side: const BorderSide(
-                color: AppColors.borderMint,
-              ),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(11),
-              onTap: () => Navigator.pop(context),
-              child: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: AppColors.navy,
-                size: 18,
-              ),
-            ),
-          ),
-        ),
-        title: const Text(
-          'Emergency Contacts',
-          style: TextStyle(
-            color: AppColors.navy,
-            fontWeight: FontWeight.w800,
-            fontSize: 18,
-          ),
-        ),
-        centerTitle: true,
-      ),
-      body: _isLoading
-          ? const Center(
-        child: CircularProgressIndicator(
-          color: AppColors.mint,
-        ),
-      )
-          : RefreshIndicator(
-        color: AppColors.mint,
-        onRefresh: _loadContacts,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            32,
-          ),
+      body: SafeArea(
+        child: Column(
           children: [
-            _buildHeader(),
-            const SizedBox(height: 25),
-            _buildSectionHeader(consentedCount),
-            const SizedBox(height: 17),
-            if (_contacts.isEmpty)
-              _buildEmptyState()
-            else
-              ..._contacts.map(_buildContactCard),
-            const SizedBox(height: 8),
-            _buildAddContactButton(),
-            const SizedBox(height: 18),
-            _buildPrivacyReminder(),
-            const SizedBox(height: 15),
-            const Center(
-              child: Text(
-                'You deserve to feel safe and supported.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: _mutedText,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
-                ),
+            _buildTopBar(),
+
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final horizontalPadding =
+                constraints.maxWidth >= _kDesktop ? 32.0 : 20.0;
+
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1200),
+                    child: Container(
+                      height: 1.5,
+                      margin: EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.mint.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isDesktop =
+                      constraints.maxWidth >= _kDesktop;
+
+                  final horizontalPadding = isDesktop
+                      ? 32.0
+                      : constraints.maxWidth >= _kTablet
+                      ? 28.0
+                      : 20.0;
+
+                  if (_isLoading) {
+                    return const Center(
+                      child: CircularProgressIndicator(
+                        color: AppColors.mint,
+                      ),
+                    );
+                  }
+
+                  return RefreshIndicator(
+                    color: AppColors.mint,
+                    onRefresh: _loadContacts,
+                    child: ScrollConfiguration(
+                      behavior: ScrollConfiguration.of(context)
+                          .copyWith(scrollbars: false),
+                      child: SingleChildScrollView(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
+                        padding: EdgeInsets.fromLTRB(
+                          horizontalPadding,
+                          20,
+                          horizontalPadding,
+                          32,
+                        ),
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              maxWidth: 1120,
+                            ),
+                            child: Column(
+                              crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                              children: [
+                                _buildHeader(wide: isDesktop),
+                                const SizedBox(height: 28),
+                                _buildSectionHeader(consentedCount),
+                                const SizedBox(height: 18),
+                                if (_contacts.isEmpty)
+                                  _buildEmptyState()
+                                else if (isDesktop)
+                                  _buildDesktopContactGrid()
+                                else
+                                  ..._contacts.map(_buildContactCard),
+                                const SizedBox(height: 12),
+                                _buildAddContactButton(),
+                                const SizedBox(height: 20),
+                                _buildPrivacyReminder(),
+                                const SizedBox(height: 18),
+                                const Center(
+                                  child: Text(
+                                    'You deserve to feel safe and supported.',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: _mutedText,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  // ------------------------------------------------------------
+  // DESKTOP CONTACT GRID
+  // ------------------------------------------------------------
+
+  Widget _buildDesktopContactGrid() {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const spacing = 18.0;
+        final cardWidth = (constraints.maxWidth - spacing) / 2;
+
+        return Wrap(
+          spacing: spacing,
+          runSpacing: 0,
+          children: _contacts.map((contact) {
+            return SizedBox(
+              width: cardWidth,
+              child: _buildContactCard(contact),
+            );
+          }).toList(),
+        );
+      },
     );
   }
 }
@@ -1207,9 +1399,7 @@ class _EmergencyContactDialogState
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                _isEditing
-                    ? 'Edit Contact'
-                    : 'Add Contact',
+                _isEditing ? 'Edit Contact' : 'Add Contact',
                 style: const TextStyle(
                   color: AppColors.navy,
                   fontWeight: FontWeight.w800,
