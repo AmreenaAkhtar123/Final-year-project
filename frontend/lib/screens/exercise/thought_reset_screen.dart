@@ -1,8 +1,9 @@
+
 import 'package:flutter/material.dart';
 
 import '../../core/constants/app_colors.dart';
+import '../safety_support_screen.dart';
 
-// Same breakpoints as the other redesigned screens.
 const double _kTablet = 600;
 const double _kDesktop = 900;
 
@@ -38,8 +39,11 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   String? _selectedPerspective;
   String? _selectedNextStep;
 
-  final TextEditingController _botheringController = TextEditingController();
-  final TextEditingController _thoughtController = TextEditingController();
+  final TextEditingController _botheringController =
+  TextEditingController();
+  final TextEditingController _thoughtController =
+  TextEditingController();
+  final ScrollController _formScroll = ScrollController();
 
   String? _feelingError;
   String? _botheringError;
@@ -48,6 +52,7 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   String? _nextStepError;
 
   bool _isCompleted = false;
+  bool _allowExit = false;
 
   static const List<String> _stepNames = [
     'How you feel',
@@ -63,7 +68,10 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     _Option(emoji: '😤', title: 'Frustrated', color: Color(0xFFFFEEEE)),
     _Option(emoji: '😵', title: 'Overwhelmed', color: Color(0xFFEFF7F3)),
     _Option(
-        emoji: '🧠', title: 'Can’t stop thinking', color: Color(0xFFEAF3FF)),
+      emoji: '🧠',
+      title: 'Can’t stop thinking',
+      color: Color(0xFFEAF3FF),
+    ),
     _Option(emoji: '🤷', title: 'Not sure', color: Color(0xFFF5F5F5)),
   ];
 
@@ -134,6 +142,7 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   void dispose() {
     _botheringController.dispose();
     _thoughtController.dispose();
+    _formScroll.dispose();
     super.dispose();
   }
 
@@ -141,66 +150,61 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   // LOGIC
   // ==========================================================
 
-  bool _stepDone(int i) {
-    switch (i) {
-      case 0:
-        return _selectedFeeling != null;
-      case 1:
-        return _botheringController.text.trim().isNotEmpty;
-      case 2:
-        return _thoughtController.text.trim().isNotEmpty;
-      case 3:
-        return _selectedPerspective != null;
-      case 4:
-        return _selectedNextStep != null;
-    }
-    return false;
-  }
+  bool get _hasProgress =>
+      _selectedFeeling != null ||
+          _selectedPerspective != null ||
+          _selectedNextStep != null ||
+          _botheringController.text.trim().isNotEmpty ||
+          _thoughtController.text.trim().isNotEmpty;
 
   bool _validateCurrentStep() {
-    bool valid = true;
+    String? error;
+
+    switch (_step) {
+      case 0:
+        if (_selectedFeeling == null) {
+          error = 'Please choose how you are feeling right now.';
+        }
+        break;
+      case 1:
+        if (_botheringController.text.trim().isEmpty) {
+          error = 'Please tell us what is bothering you most.';
+        }
+        break;
+      case 2:
+        if (_thoughtController.text.trim().isEmpty) {
+          error = 'Please write what your mind keeps saying.';
+        }
+        break;
+      case 3:
+        if (_selectedPerspective == null) {
+          error = 'Please choose one option to continue.';
+        }
+        break;
+      case 4:
+        if (_selectedNextStep == null) {
+          error = 'Please choose what would help you right now.';
+        }
+        break;
+    }
 
     setState(() {
-      switch (_step) {
-        case 0:
-          _feelingError = null;
-          if (_selectedFeeling == null) {
-            _feelingError = 'Please choose how you are feeling right now.';
-            valid = false;
-          }
-          break;
-        case 1:
-          _botheringError = null;
-          if (_botheringController.text.trim().isEmpty) {
-            _botheringError = 'Please tell us what is bothering you most.';
-            valid = false;
-          }
-          break;
-        case 2:
-          _thoughtError = null;
-          if (_thoughtController.text.trim().isEmpty) {
-            _thoughtError = 'Please write what your mind keeps saying.';
-            valid = false;
-          }
-          break;
-        case 3:
-          _perspectiveError = null;
-          if (_selectedPerspective == null) {
-            _perspectiveError = 'Please choose one option to continue.';
-            valid = false;
-          }
-          break;
-        case 4:
-          _nextStepError = null;
-          if (_selectedNextStep == null) {
-            _nextStepError = 'Please choose what would help you right now.';
-            valid = false;
-          }
-          break;
-      }
+      _feelingError = _step == 0 ? error : _feelingError;
+      _botheringError = _step == 1 ? error : _botheringError;
+      _thoughtError = _step == 2 ? error : _thoughtError;
+      _perspectiveError = _step == 3 ? error : _perspectiveError;
+      _nextStepError = _step == 4 ? error : _nextStepError;
     });
 
-    return valid;
+    return error == null;
+  }
+
+  void _scrollToTop() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_formScroll.hasClients) {
+        _formScroll.jumpTo(0);
+      }
+    });
   }
 
   void _nextStep() {
@@ -213,6 +217,8 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     } else {
       setState(() => _isCompleted = true);
     }
+
+    _scrollToTop();
   }
 
   void _previousStep() {
@@ -220,8 +226,9 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
 
     if (_step > 0) {
       setState(() => _step--);
+      _scrollToTop();
     } else {
-      Navigator.pop(context);
+      Navigator.maybePop(context);
     }
   }
 
@@ -243,12 +250,92 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
       _perspectiveError = null;
       _nextStepError = null;
     });
+
+    _scrollToTop();
   }
 
-  _Option _find(List<_Option> list, String? title, String fallbackEmoji) {
+  void _openSupport() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => const SafetySupportScreen(),
+      ),
+    );
+  }
+
+  Future<void> _confirmLeave() async {
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Colors.white,
+        insetPadding: const EdgeInsets.all(20),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+        title: const Text(
+          'Leave thought reset?',
+          style: TextStyle(
+            color: AppColors.navy,
+            fontWeight: FontWeight.w800,
+            fontSize: 19,
+          ),
+        ),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: const Text(
+            'What you have written and chosen will not be saved.',
+            style: TextStyle(
+              color: _kMuted,
+              fontSize: 14,
+              height: 1.5,
+            ),
+          ),
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text(
+              'Keep going',
+              style: TextStyle(
+                color: AppColors.mint,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text(
+              'Leave',
+              style: TextStyle(
+                color: Colors.redAccent,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (leave == true && mounted) {
+      setState(() => _allowExit = true);
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) Navigator.of(context).pop();
+      });
+    }
+  }
+
+  _Option _find(
+      List<_Option> list,
+      String? title,
+      String fallbackEmoji,
+      ) {
     return list.firstWhere(
           (o) => o.title == title,
-      orElse: () => _Option(emoji: fallbackEmoji, title: title ?? 'Not selected'),
+      orElse: () => _Option(
+        emoji: fallbackEmoji,
+        title: title ?? 'Not selected',
+      ),
     );
   }
 
@@ -293,7 +380,11 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline_rounded, color: Colors.red, size: 16),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: Colors.red,
+            size: 16,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -310,7 +401,6 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     );
   }
 
-  /// Lays out [items] in rows of [cols] with equal heights.
   Widget _grid(List<Widget> items, int cols, {double gap = 12}) {
     if (cols <= 1) {
       return Column(
@@ -324,23 +414,33 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     }
 
     final rows = <Widget>[];
+
     for (int i = 0; i < items.length; i += cols) {
       final chunk = items.skip(i).take(cols).toList();
+
       rows.add(
         IntrinsicHeight(
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               for (int j = 0; j < cols; j++) ...[
-                Expanded(child: j < chunk.length ? chunk[j] : const SizedBox()),
+                Expanded(
+                  child: j < chunk.length
+                      ? chunk[j]
+                      : const SizedBox(),
+                ),
                 if (j != cols - 1) SizedBox(width: gap),
               ],
             ],
           ),
         ),
       );
-      if (i + cols < items.length) rows.add(SizedBox(height: gap));
+
+      if (i + cols < items.length) {
+        rows.add(SizedBox(height: gap));
+      }
     }
+
     return Column(children: rows);
   }
 
@@ -374,7 +474,10 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
             ],
             Text(
               label,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             if (trailingIcon != null) ...[
               const SizedBox(width: 9),
@@ -389,6 +492,7 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   Widget _secondaryButton({
     required String label,
     required VoidCallback onPressed,
+    IconData? icon,
   }) {
     return SizedBox(
       width: double.infinity,
@@ -403,9 +507,21 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
             borderRadius: BorderRadius.circular(17),
           ),
         ),
-        child: Text(
-          label,
-          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 18),
+              const SizedBox(width: 8),
+            ],
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 14.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -432,11 +548,41 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     );
   }
 
-  Widget _scroll({required EdgeInsets padding, required Widget child}) {
+  Widget _supportLink() {
+    return Center(
+      child: TextButton.icon(
+        onPressed: _openSupport,
+        icon: const Icon(
+          Icons.favorite_border_rounded,
+          size: 16,
+          color: AppColors.mint,
+        ),
+        label: const Text(
+          'Need urgent support?',
+          style: TextStyle(
+            color: AppColors.navy,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _scroll({
+    required EdgeInsets padding,
+    required Widget child,
+    ScrollController? controller,
+  }) {
     return ScrollConfiguration(
-      behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+      behavior: ScrollConfiguration.of(context).copyWith(
+        scrollbars: false,
+      ),
       child: SingleChildScrollView(
+        controller: controller,
         physics: const BouncingScrollPhysics(),
+        keyboardDismissBehavior:
+        ScrollViewKeyboardDismissBehavior.onDrag,
         padding: padding,
         child: child,
       ),
@@ -449,57 +595,63 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final w = constraints.maxWidth;
-            final wide = w >= _kDesktop;
-            final medium = !wide && w >= _kTablet;
+    return PopScope(
+      canPop: _allowExit || _isCompleted || !_hasProgress,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmLeave();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final w = constraints.maxWidth;
+              final wide = w >= _kDesktop;
+              final medium = !wide && w >= _kTablet;
 
-            final hPad = wide
-                ? 40.0
-                : medium
-                ? 28.0
-                : 20.0;
+              final hPad = wide
+                  ? 40.0
+                  : medium
+                  ? 28.0
+                  : 20.0;
 
-            return Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1200),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        hPad,
-                        wide ? 28 : 16,
-                        hPad,
-                        wide ? 16 : 12,
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1200),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          hPad,
+                          wide ? 28 : 16,
+                          hPad,
+                          wide ? 16 : 12,
+                        ),
+                        child: _buildTopBar(),
                       ),
-                      child: _buildTopBar(),
-                    ),
-                    Container(
-                      height: 1.5,
-                      margin: EdgeInsets.symmetric(horizontal: hPad),
-                      decoration: BoxDecoration(
-                        color: AppColors.mint.withValues(alpha: 0.55),
-                        borderRadius: BorderRadius.circular(2),
+                      Container(
+                        height: 1.5,
+                        margin: EdgeInsets.symmetric(horizontal: hPad),
+                        decoration: BoxDecoration(
+                          color: AppColors.mint.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Expanded(
-                      child: _isCompleted
-                          ? _buildComplete(wide, medium, hPad)
-                          : wide
-                          ? _buildWideBody(hPad)
-                          : _buildNarrowBody(hPad, medium),
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: _isCompleted
+                            ? _buildComplete(wide, medium, hPad)
+                            : wide
+                            ? _buildWideBody(hPad)
+                            : _buildNarrowBody(hPad, medium),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -508,25 +660,31 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   Widget _buildTopBar() {
     return Row(
       children: [
-        MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            child: InkWell(
-              onTap: _isCompleted ? () => Navigator.pop(context) : _previousStep,
+        Semantics(
+          button: true,
+          label: 'Back',
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Material(
+              color: Colors.white,
               borderRadius: BorderRadius.circular(14),
-              child: Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.borderMint),
-                ),
-                child: const Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  color: AppColors.navy,
-                  size: 18,
+              child: InkWell(
+                onTap: _isCompleted
+                    ? () => Navigator.pop(context)
+                    : _previousStep,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.borderMint),
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: AppColors.navy,
+                    size: 18,
+                  ),
                 ),
               ),
             ),
@@ -560,7 +718,10 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
           ),
         ),
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 13,
+            vertical: 9,
+          ),
           decoration: BoxDecoration(
             color: AppColors.lightMint,
             borderRadius: BorderRadius.circular(12),
@@ -569,8 +730,11 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.check_circle_outline_rounded,
-                  color: AppColors.mint, size: 15),
+              const Icon(
+                Icons.check_circle_outline_rounded,
+                color: AppColors.mint,
+                size: 15,
+              ),
               const SizedBox(width: 7),
               Text(
                 '${_isCompleted ? _kTotalSteps : _step}/$_kTotalSteps',
@@ -591,7 +755,24 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   // PROGRESS
   // ==========================================================
 
-  /// Segmented bar for mobile / tablet.
+  BoxDecoration _navyDecoration(double radius, double blur) {
+    return BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [AppColors.navy, _kNavyLight],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(radius),
+      boxShadow: [
+        BoxShadow(
+          color: AppColors.navy.withValues(alpha: 0.15),
+          blurRadius: blur,
+          offset: const Offset(0, 10),
+        ),
+      ],
+    );
+  }
+
   Widget _buildProgressCompact() {
     return Container(
       padding: const EdgeInsets.all(18),
@@ -611,11 +792,14 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
           Row(
             children: List.generate(_kTotalSteps, (i) {
               final active = i <= _step;
+
               return Expanded(
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   height: 6,
-                  margin: EdgeInsets.only(right: i == _kTotalSteps - 1 ? 0 : 6),
+                  margin: EdgeInsets.only(
+                    right: i == _kTotalSteps - 1 ? 0 : 6,
+                  ),
                   decoration: BoxDecoration(
                     color: active
                         ? AppColors.mint
@@ -628,24 +812,6 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
           ),
         ],
       ),
-    );
-  }
-
-  BoxDecoration _navyDecoration(double radius, double blur) {
-    return BoxDecoration(
-      gradient: const LinearGradient(
-        colors: [AppColors.navy, _kNavyLight],
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-      ),
-      borderRadius: BorderRadius.circular(radius),
-      boxShadow: [
-        BoxShadow(
-          color: AppColors.navy.withValues(alpha: 0.15),
-          blurRadius: blur,
-          offset: const Offset(0, 10),
-        ),
-      ],
     );
   }
 
@@ -674,9 +840,12 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
                         value: progress,
                         strokeWidth: 6,
                         strokeCap: StrokeCap.round,
-                        backgroundColor: Colors.white.withValues(alpha: 0.12),
-                        valueColor: const AlwaysStoppedAnimation<Color>(
-                            AppColors.mint),
+                        backgroundColor:
+                        Colors.white.withValues(alpha: 0.12),
+                        valueColor:
+                        const AlwaysStoppedAnimation<Color>(
+                          AppColors.mint,
+                        ),
                       ),
                     ),
                     Text(
@@ -704,7 +873,10 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
             ],
           ),
           const SizedBox(height: 18),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.1)),
+          Container(
+            height: 1,
+            color: Colors.white.withValues(alpha: 0.1),
+          ),
           const SizedBox(height: 14),
           for (int i = 0; i < _kTotalSteps; i++)
             Padding(
@@ -729,19 +901,24 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
                       ),
                     ),
                     child: i < _step
-                        ? const Icon(Icons.check_rounded,
-                        color: Colors.white, size: 14)
+                        ? const Icon(
+                      Icons.check_rounded,
+                      color: Colors.white,
+                      size: 14,
+                    )
                         : null,
                   ),
                   const SizedBox(width: 12),
                   Text(
                     _stepNames[i],
                     style: TextStyle(
-                      color: Colors.white
-                          .withValues(alpha: i <= _step ? 1 : 0.6),
+                      color: Colors.white.withValues(
+                        alpha: i <= _step ? 1 : 0.6,
+                      ),
                       fontSize: 13.5,
-                      fontWeight:
-                      i == _step ? FontWeight.w800 : FontWeight.w500,
+                      fontWeight: i == _step
+                          ? FontWeight.w800
+                          : FontWeight.w500,
                     ),
                   ),
                 ],
@@ -753,12 +930,38 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   }
 
   // ==========================================================
+  // BUTTONS BELOW STEP CONTENT
+  // ==========================================================
+
+  Widget _stepActions() {
+    return Column(
+      children: [
+        _primaryButton(
+          label: _step == _kTotalSteps - 1
+              ? 'Complete reset'
+              : 'Continue',
+          trailingIcon: _step == _kTotalSteps - 1
+              ? Icons.check_rounded
+              : Icons.arrow_forward_rounded,
+          onPressed: _nextStep,
+        ),
+        if (_step > 0) ...[
+          const SizedBox(height: 11),
+          _secondaryButton(
+            label: 'Back',
+            icon: Icons.arrow_back_rounded,
+            onPressed: _previousStep,
+          ),
+        ],
+      ],
+    );
+  }
+
+  // ==========================================================
   // BODIES
   // ==========================================================
 
   Widget _buildWideBody(double hPad) {
-    final isLast = _step == _kTotalSteps - 1;
-
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -792,23 +995,31 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
                 const SizedBox(height: 26),
                 _buildProgressPanel(),
                 const SizedBox(height: 18),
-                _primaryButton(
-                  label: isLast ? 'Complete reset' : 'Continue',
-                  trailingIcon: isLast
-                      ? Icons.check_rounded
-                      : Icons.arrow_forward_rounded,
-                  onPressed: _nextStep,
-                ),
-                const SizedBox(height: 14),
                 _privacyNote(),
+                const SizedBox(height: 4),
+                _supportLink(),
               ],
             ),
           ),
         ),
         Expanded(
           child: _scroll(
+            controller: _formScroll,
             padding: EdgeInsets.fromLTRB(6, 6, hPad, 40),
-            child: _animatedStep(roomy: true, cols: 2),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 820),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _animatedStep(roomy: true, cols: 2),
+                    const SizedBox(height: 24),
+                    _stepActions(),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ],
@@ -816,53 +1027,37 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   }
 
   Widget _buildNarrowBody(double hPad, bool medium) {
-    final isLast = _step == _kTotalSteps - 1;
-
-    return Column(
-      children: [
-        Expanded(
-          child: _scroll(
-            padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 24),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildProgressCompact(),
-                    const SizedBox(height: 22),
-                    _animatedStep(roomy: medium, cols: medium ? 2 : 1),
-                  ],
-                ),
+    return _scroll(
+      controller: _formScroll,
+      padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 32),
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildProgressCompact(),
+              const SizedBox(height: 22),
+              _animatedStep(
+                roomy: medium,
+                cols: medium ? 2 : 1,
               ),
-            ),
+              const SizedBox(height: 24),
+              _stepActions(),
+              const SizedBox(height: 14),
+              _supportLink(),
+            ],
           ),
         ),
-        Container(
-          padding: EdgeInsets.fromLTRB(hPad, 12, hPad, 16),
-          decoration: BoxDecoration(
-            color: AppColors.background,
-            border: Border(top: BorderSide(color: AppColors.borderMint)),
-          ),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: _primaryButton(
-                label: isLast ? 'Complete reset' : 'Continue',
-                trailingIcon:
-                isLast ? Icons.check_rounded : Icons.arrow_forward_rounded,
-                onPressed: _nextStep,
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
-  Widget _animatedStep({required bool roomy, required int cols}) {
+  Widget _animatedStep({
+    required bool roomy,
+    required int cols,
+  }) {
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 280),
       transitionBuilder: (child, animation) {
@@ -879,7 +1074,10 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
       },
       child: KeyedSubtree(
         key: ValueKey(_step),
-        child: _buildStepContent(roomy: roomy, cols: cols),
+        child: _buildStepContent(
+          roomy: roomy,
+          cols: cols,
+        ),
       ),
     );
   }
@@ -901,7 +1099,12 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
         color: AppColors.lightMint,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: Center(child: Text(emoji, style: const TextStyle(fontSize: 28))),
+      child: Center(
+        child: Text(
+          emoji,
+          style: const TextStyle(fontSize: 28),
+        ),
+      ),
     );
 
     final text = Column(
@@ -935,17 +1138,28 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     if (roomy) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [badge, const SizedBox(width: 16), Expanded(child: text)],
+        children: [
+          badge,
+          const SizedBox(width: 16),
+          Expanded(child: text),
+        ],
       );
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [badge, const SizedBox(height: 16), text],
+      children: [
+        badge,
+        const SizedBox(height: 16),
+        text,
+      ],
     );
   }
 
-  Widget _buildStepContent({required bool roomy, required int cols}) {
+  Widget _buildStepContent({
+    required bool roomy,
+    required int cols,
+  }) {
     switch (_step) {
       case 0:
         return _feelingStep(roomy, cols);
@@ -981,9 +1195,7 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               _grid(
-                [
-                  for (final f in _feelings) _feelingTile(f),
-                ],
+                [for (final f in _feelings) _feelingTile(f)],
                 cols == 1 ? 2 : 3,
               ),
               _inlineError(_feelingError),
@@ -997,44 +1209,60 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
   Widget _feelingTile(_Option item) {
     final selected = _selectedFeeling == item.title;
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: () {
-          setState(() {
-            _selectedFeeling = item.title;
-            _feelingError = null;
-          });
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-          decoration: BoxDecoration(
-            color: item.color,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? AppColors.mint : Colors.transparent,
-              width: 2,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.title,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () {
+            setState(() {
+              _selectedFeeling = item.title;
+              _feelingError = null;
+            });
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 16,
             ),
-          ),
-          child: Row(
-            children: [
-              Text(item.emoji, style: const TextStyle(fontSize: 26)),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  item.title,
-                  style: const TextStyle(
-                    color: AppColors.navy,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
+            decoration: BoxDecoration(
+              color: item.color,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected ? AppColors.mint : Colors.transparent,
+                width: 2,
+              ),
+            ),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: Text(
+                    item.emoji,
+                    style: const TextStyle(fontSize: 26),
                   ),
                 ),
-              ),
-              if (selected)
-                const Icon(Icons.check_circle_rounded,
-                    color: AppColors.mint, size: 20),
-            ],
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    item.title,
+                    style: const TextStyle(
+                      color: AppColors.navy,
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                if (selected)
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: AppColors.mint,
+                    size: 20,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1052,7 +1280,9 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     Widget? footer,
   }) {
     return _card(
-      borderColor: error != null ? Colors.red.withValues(alpha: 0.55) : null,
+      borderColor: error != null
+          ? Colors.red.withValues(alpha: 0.55)
+          : null,
       borderWidth: error != null ? 1.4 : 1,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1067,7 +1297,11 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
                   color: AppColors.lightMint,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: AppColors.mint, size: 20),
+                child: Icon(
+                  icon,
+                  color: AppColors.mint,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1211,24 +1445,33 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
                       cursor: SystemMouseCursors.click,
                       child: GestureDetector(
                         onTap: () {
-                          final current = _thoughtController.text.trim();
+                          final current =
+                          _thoughtController.text.trim();
+
                           setState(() {
-                            _thoughtController.text =
-                            current.isEmpty ? text : '$current $text';
+                            _thoughtController.text = current.isEmpty
+                                ? text
+                                : '$current $text';
+
                             _thoughtController.selection =
                                 TextSelection.collapsed(
                                   offset: _thoughtController.text.length,
                                 );
+
                             _thoughtError = null;
                           });
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 15, vertical: 10),
+                            horizontal: 15,
+                            vertical: 10,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(22),
-                            border: Border.all(color: AppColors.borderMint),
+                            border: Border.all(
+                              color: AppColors.borderMint,
+                            ),
                           ),
                           child: Text(
                             text,
@@ -1258,7 +1501,9 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
     required int cols,
   }) {
     return _card(
-      borderColor: error != null ? Colors.red.withValues(alpha: 0.55) : null,
+      borderColor: error != null
+          ? Colors.red.withValues(alpha: 0.55)
+          : null,
       borderWidth: error != null ? 1.4 : 1,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1266,7 +1511,11 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
           _grid(
             [
               for (final o in options)
-                _choiceTile(o, o.title == selectedTitle, onSelect),
+                _choiceTile(
+                  o,
+                  o.title == selectedTitle,
+                  onSelect,
+                ),
             ],
             cols,
           ),
@@ -1281,69 +1530,87 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
       bool selected,
       ValueChanged<String> onSelect,
       ) {
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: () => onSelect(item.title),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            color: selected ? AppColors.lightMint : AppColors.background,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: selected ? AppColors.mint : AppColors.borderMint,
-              width: selected ? 1.6 : 1,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${item.title}. ${item.subtitle}',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTap: () => onSelect(item.title),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.all(15),
+            decoration: BoxDecoration(
+              color: selected
+                  ? AppColors.lightMint
+                  : AppColors.background,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected
+                    ? AppColors.mint
+                    : AppColors.borderMint,
+                width: selected ? 1.6 : 1,
+              ),
             ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: selected ? Colors.white : AppColors.lightMint,
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Text(item.emoji, style: const TextStyle(fontSize: 22)),
-                ),
-              ),
-              const SizedBox(width: 13),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.title,
-                      style: const TextStyle(
-                        color: AppColors.navy,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        height: 1.3,
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? Colors.white
+                        : AppColors.lightMint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Center(
+                    child: ExcludeSemantics(
+                      child: Text(
+                        item.emoji,
+                        style: const TextStyle(fontSize: 22),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      item.subtitle,
-                      style: const TextStyle(
-                        color: _kMuted,
-                        fontSize: 12.5,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: selected ? AppColors.mint : Colors.grey.shade400,
-                size: 22,
-              ),
-            ],
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: const TextStyle(
+                          color: AppColors.navy,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          height: 1.3,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        item.subtitle,
+                        style: const TextStyle(
+                          color: _kMuted,
+                          fontSize: 12.5,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: selected
+                      ? AppColors.mint
+                      : Colors.grey.shade400,
+                  size: 22,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1417,8 +1684,11 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.lightbulb_outline_rounded,
-              color: AppColors.mint, size: 20),
+          const Icon(
+            Icons.lightbulb_outline_rounded,
+            color: AppColors.mint,
+            size: 20,
+          ),
           const SizedBox(width: 11),
           Expanded(
             child: Text(
@@ -1491,10 +1761,16 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
           decoration: BoxDecoration(
             color: AppColors.lightMint,
             shape: BoxShape.circle,
-            border: Border.all(color: AppColors.borderMint, width: 2),
+            border: Border.all(
+              color: AppColors.borderMint,
+              width: 2,
+            ),
           ),
-          child:
-          const Icon(Icons.check_rounded, color: AppColors.mint, size: 46),
+          child: const Icon(
+            Icons.check_rounded,
+            color: AppColors.mint,
+            size: 46,
+          ),
         ),
         const SizedBox(height: 20),
         Text(
@@ -1537,7 +1813,9 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
         color: highlighted ? AppColors.lightMint : Colors.white,
         borderRadius: BorderRadius.circular(22),
         border: Border.all(
-          color: highlighted ? AppColors.mint : AppColors.borderMint,
+          color: highlighted
+              ? AppColors.mint
+              : AppColors.borderMint,
           width: highlighted ? 1.4 : 1,
         ),
         boxShadow: [
@@ -1555,11 +1833,16 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
             width: 46,
             height: 46,
             decoration: BoxDecoration(
-              color: highlighted ? Colors.white : AppColors.lightMint,
+              color: highlighted
+                  ? Colors.white
+                  : AppColors.lightMint,
               shape: BoxShape.circle,
             ),
             child: Center(
-              child: Text(emoji, style: const TextStyle(fontSize: 22)),
+              child: Text(
+                emoji,
+                style: const TextStyle(fontSize: 22),
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -1606,7 +1889,8 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
 
   Widget _reflectionCards({required bool twoCol}) {
     final feeling = _find(_feelings, _selectedFeeling, '💭');
-    final perspective = _find(_perspectives, _selectedPerspective, '🌱');
+    final perspective =
+    _find(_perspectives, _selectedPerspective, '🌱');
     final next = _find(_nextSteps, _selectedNextStep, '🪜');
 
     final cards = <Widget>[
@@ -1673,54 +1957,47 @@ class _ThoughtResetScreenState extends State<ThoughtResetScreen> {
           onPressed: () => Navigator.pop(context),
         ),
         const SizedBox(height: 11),
-        _secondaryButton(label: 'Start again', onPressed: _startAgain),
+        _secondaryButton(
+          label: 'Start again',
+          onPressed: _startAgain,
+        ),
+        if (_selectedNextStep == 'Talk to someone') ...[
+          const SizedBox(height: 11),
+          _secondaryButton(
+            label: 'See support options',
+            icon: Icons.favorite_border_rounded,
+            onPressed: _openSupport,
+          ),
+        ],
       ],
     );
   }
 
   Widget _buildComplete(bool wide, bool medium, double hPad) {
-    if (wide) {
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 400 + hPad,
-            child: _scroll(
-              padding: EdgeInsets.fromLTRB(hPad, 22, 22, 32),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _completeHero(wide: true),
-                  const SizedBox(height: 28),
-                  _completeActions(),
-                ],
-              ),
-            ),
-          ),
-          Expanded(
-            child: _scroll(
-              padding: EdgeInsets.fromLTRB(6, 22, hPad, 40),
-              child: _reflectionCards(twoCol: true),
-            ),
-          ),
-        ],
-      );
-    }
-
     return _scroll(
-      padding: EdgeInsets.fromLTRB(hPad, 22, hPad, 36),
+      controller: _formScroll,
+      padding: EdgeInsets.fromLTRB(
+        hPad,
+        22,
+        hPad,
+        36,
+      ),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 720),
+          constraints: const BoxConstraints(maxWidth: 820),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(child: _completeHero(wide: false)),
+              Center(
+                child: _completeHero(wide: false),
+              ),
               const SizedBox(height: 28),
-              _reflectionCards(twoCol: medium),
+              _reflectionCards(twoCol: wide || medium),
               const SizedBox(height: 26),
               _completeActions(),
+              const SizedBox(height: 8),
+              _supportLink(),
             ],
           ),
         ),
