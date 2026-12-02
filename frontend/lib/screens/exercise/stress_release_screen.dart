@@ -813,6 +813,7 @@ class _StressReleaseScreenState extends State<StressReleaseScreen>
   // STEP CONTENT
   // ==========================================================
 
+
   Widget _buildStressAreaStep(bool twoCol) {
     return _card(
       error: _stressAreaError,
@@ -821,25 +822,36 @@ class _StressReleaseScreenState extends State<StressReleaseScreen>
         children: [
           _cardHeader(_stepInfos[0]),
           const SizedBox(height: 20),
-          _grid(
-            columns: twoCol ? 3 : 2,
-            children: _stressAreas.map((area) {
-              return _areaCard(
-                option: area,
-                selected: _selectedStressArea == area.title,
-                onTap: () {
-                  setState(() {
-                    _selectedStressArea = area.title;
-                    _stressAreaError = null;
-                  });
-                },
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final columns = constraints.maxWidth >= 700
+                  ? 3
+                  : constraints.maxWidth >= 460
+                  ? 2
+                  : 1;
+
+              return _grid(
+                columns: columns,
+                children: _stressAreas.map((area) {
+                  return _areaCard(
+                    option: area,
+                    selected: _selectedStressArea == area.title,
+                    onTap: () {
+                      setState(() {
+                        _selectedStressArea = area.title;
+                        _stressAreaError = null;
+                      });
+                    },
+                  );
+                }).toList(),
               );
-            }).toList(),
+            },
           ),
         ],
       ),
     );
   }
+
 
   Widget _buildStressDumpStep() {
     final hasError = _stressDumpError != null;

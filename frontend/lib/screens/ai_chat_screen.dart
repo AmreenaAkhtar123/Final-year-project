@@ -450,19 +450,22 @@ class _AiChatScreenState extends State<AiChatScreen> {
   // BUILD
   // ==========================================================
 
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          // Width of the content area (screen minus the shell's sidebar).
-          final wide = constraints.maxWidth >= 700;
-          return _buildChatArea(wide: wide);
-        },
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final wide = constraints.maxWidth >= 700;
+            return _buildChatArea(wide: wide);
+          },
+        ),
       ),
     );
   }
+
 
   // ==========================================================
   // CHAT AREA
@@ -532,10 +535,13 @@ class _AiChatScreenState extends State<AiChatScreen> {
   // TOP BAR
   // ==========================================================
 
+
   Widget _squareAction({
     required IconData icon,
     required String tooltip,
     required VoidCallback? onTap,
+    double size = 44,
+    double iconSize = 20,
   }) {
     return Tooltip(
       message: tooltip,
@@ -550,8 +556,8 @@ class _AiChatScreenState extends State<AiChatScreen> {
             onTap: onTap,
             borderRadius: BorderRadius.circular(14),
             child: Container(
-              width: 44,
-              height: 44,
+              width: size,
+              height: size,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: AppColors.borderMint),
@@ -561,7 +567,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
                 color: onTap == null
                     ? AppColors.navy.withValues(alpha: 0.3)
                     : AppColors.navy,
-                size: 20,
+                size: iconSize,
               ),
             ),
           ),
@@ -569,6 +575,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       ),
     );
   }
+
 
   Widget _botAvatar(double size) {
     return Container(
@@ -587,7 +594,90 @@ class _AiChatScreenState extends State<AiChatScreen> {
     );
   }
 
+
   Widget _buildTopBar({required bool wide}) {
+    if (!wide) {
+      return Row(
+        children: [
+          _squareAction(
+            icon: Icons.arrow_back_ios_new_rounded,
+            tooltip: 'Back',
+            size: 40,
+            iconSize: 18,
+            onTap: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              }
+            },
+          ),
+          const SizedBox(width: 8),
+          _botAvatar(38),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  'MindMate',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: AppColors.navy,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: const BoxDecoration(
+                        color: AppColors.mint,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        'AI Companion · Online',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: AppColors.navy.withValues(alpha: 0.55),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          _squareAction(
+            icon: Icons.refresh_rounded,
+            tooltip: 'New chat',
+            size: 40,
+            iconSize: 19,
+            onTap: _isLoading ? null : _startNewChat,
+          ),
+          const SizedBox(width: 6),
+          _squareAction(
+            icon: Icons.info_outline_rounded,
+            tooltip: 'About MindMate',
+            size: 40,
+            iconSize: 19,
+            onTap: _showInfo,
+          ),
+        ],
+      );
+    }
+
+    // Keep the existing desktop header.
     return Row(
       children: [
         _squareAction(
@@ -627,12 +717,16 @@ class _AiChatScreenState extends State<AiChatScreen> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Text(
-                    'AI Companion · Online',
-                    style: TextStyle(
-                      color: AppColors.navy.withValues(alpha: 0.55),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Text(
+                      'AI Companion · Online',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.navy.withValues(alpha: 0.55),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -640,44 +734,35 @@ class _AiChatScreenState extends State<AiChatScreen> {
             ],
           ),
         ),
-        if (wide)
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            child: MouseRegion(
-              cursor: _isLoading
-                  ? SystemMouseCursors.basic
-                  : SystemMouseCursors.click,
-              child: OutlinedButton.icon(
-                onPressed: _isLoading ? null : _startNewChat,
-                icon: const Icon(Icons.add_comment_outlined, size: 17),
-                label: const Text(
-                  'New chat',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
+        Padding(
+          padding: const EdgeInsets.only(right: 10),
+          child: MouseRegion(
+            cursor: _isLoading
+                ? SystemMouseCursors.basic
+                : SystemMouseCursors.click,
+            child: OutlinedButton.icon(
+              onPressed: _isLoading ? null : _startNewChat,
+              icon: const Icon(Icons.add_comment_outlined, size: 17),
+              label: const Text(
+                'New chat',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
                 ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.navy,
-                  backgroundColor: Colors.white,
-                  minimumSize: const Size(0, 44),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  side: const BorderSide(color: AppColors.borderMint),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.navy,
+                backgroundColor: Colors.white,
+                minimumSize: const Size(0, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                side: const BorderSide(color: AppColors.borderMint),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
               ),
             ),
-          )
-        else ...[
-          _squareAction(
-            icon: Icons.refresh_rounded,
-            tooltip: 'New chat',
-            onTap: _isLoading ? null : _startNewChat,
           ),
-          const SizedBox(width: 8),
-        ],
+        ),
         _squareAction(
           icon: Icons.info_outline_rounded,
           tooltip: 'About MindMate',
@@ -686,6 +771,7 @@ class _AiChatScreenState extends State<AiChatScreen> {
       ],
     );
   }
+
 
   // ==========================================================
   // MESSAGES
